@@ -4,11 +4,7 @@ using Isaac.Demos;
 namespace Isaac.DevTools;
 
 /// <summary>
-<<<<<<< Updated upstream
-/// The patterns the course requires. Whether each one is in this build is found by
-=======
 /// The course patterns and additional implemented patterns. Whether each one is in this build is found by
->>>>>>> Stashed changes
 /// reflection, so the list stays right as team branches get merged.
 /// </summary>
 public static class PatternCatalog
@@ -39,17 +35,14 @@ public static class PatternCatalog
             "Game/Dungeon/DungeonFacade.cs", ["DungeonFacade"]),
         new("l", "Bridge", "At least 2 abstractions and 2 implementations; explain how it differs from Strategy and Adapter",
             "Rendering/HudWidget.cs, ICanvas.cs", ["HudWidget", "ICanvas"]),
-<<<<<<< Updated upstream
         new("m", "Template Method", "At least 2 concrete classes, sealed (final)",
             "Game/AI/AttackStrategies.cs", ["CooldownAttack"]),
         new("n", "Proxy", "The proxy and the real object share one interface",
             "Game/Cheats/", ["ICheats", "CheatProxy"]),
-=======
-        new("m", "Iterator", "Iterate at least 3 collection classes backed by different data structures",
+        new("o", "Iterator", "Iterate at least 3 collection classes backed by different data structures",
             "Game/Dungeon/RoomTraversal.cs, Game/Items/InventoryCollection.cs, Game/Commands/CommandHistoryCollection.cs",
             ["RoomTraversal", "BreadthFirstRoomIterator", "InventoryCollection", "InventoryIterator",
                 "CommandHistoryCollection", "CommandHistoryIterator"]),
->>>>>>> Stashed changes
     ];
 
     private static readonly HashSet<string> Names = CollectNames();

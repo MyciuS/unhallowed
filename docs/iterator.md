@@ -68,9 +68,11 @@ and the Command demo already consume `Done`, so they now use this concrete itera
 
 ## Game integration
 
-`World.RevealMap` marks rooms supplied by the iterator as explored.
-`RevealMapCommand` uses the same traversal to capture unexplored rooms before executing
-the cheat, so Undo restores the previous flags and Redo reveals them again.
+`World.RevealMap` collects unexplored rooms through the iterator, marks them explored,
+and returns exactly that list through the `ICheats` contract. `RevealMapCommand`
+calls `ICheats.RevealMap()` (through `CheatProxy` in the console) and stores the
+returned list for Undo. Redo calls the operation again. A locked proxy returns an
+empty list without revealing anything, so a blocked reveal cannot change rooms on Undo.
 Boss selection and the per-frame network snapshot code keep their existing ordering.
 The enemy attack and movement code is unchanged.
 

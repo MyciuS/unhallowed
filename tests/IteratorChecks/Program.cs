@@ -5,6 +5,9 @@ using Isaac.Game.Dungeon;
 using Isaac.Game.Entities;
 using Isaac.Game.Characters;
 using Isaac.Game.Items;
+using Isaac.Game.Cheats;
+using Isaac.DevTools;
+using Isaac.Demos;
 
 int checks = 0;
 var start = new Room(0, 0) { Visited = true };
@@ -113,6 +116,37 @@ commands.Execute(new RevealMapCommand(world));
 Check(!commands.CanRedo && commands.Done.First() is RevealMapCommand, "new command clears redo branch after iteration");
 commands.Clear();
 Check(!commands.CanUndo && !commands.CanRedo && !commands.Done.Any(), "Clear empties command traversal");
+
+// The Proxy and Iterator must agree on RevealMap's return value for correct undo.
+var proxyWorld = new World();
+proxyWorld.Floor.TraverseRooms().Skip(1).First().Visited = true;
+var beforeReveal = proxyWorld.Floor.Rooms.Values.ToDictionary(r => r, r => r.Visited);
+var expectedHidden = proxyWorld.Floor.TraverseRooms().Where(r => !r.Visited).ToArray();
+var revealed = proxyWorld.RevealMap();
+Check(revealed.SequenceEqual(expectedHidden), "World returns exactly the rooms changed by the iterator");
+Check(proxyWorld.RevealMap().Count == 0, "revealing an already explored map returns no changed rooms");
+foreach (var room in revealed) room.Visited = false;
+
+var proxy = new CheatProxy(proxyWorld);
+var proxyHistory = new CommandHistory();
+proxyHistory.Execute(new RevealMapCommand(proxy));
+Check(proxyWorld.Floor.Rooms.Values.All(r => r.Visited), "Reveal Map command works through unlocked Proxy");
+proxyHistory.Undo();
+Check(beforeReveal.All(pair => pair.Key.Visited == pair.Value), "Proxy command Undo preserves previously explored rooms");
+proxyHistory.Redo();
+Check(proxyWorld.Floor.Rooms.Values.All(r => r.Visited), "Proxy command Redo reveals again");
+proxyHistory.Undo();
+proxy.Lock();
+Check(proxy.RevealMap().Count == 0 && beforeReveal.All(pair => pair.Key.Visited == pair.Value), "locked Proxy neither reveals nor returns rooms");
+proxyHistory.Execute(new RevealMapCommand(proxy));
+proxyHistory.Undo();
+proxyHistory.Redo();
+Check(beforeReveal.All(pair => pair.Key.Visited == pair.Value), "blocked reveal remains harmless through Undo and Redo");
+
+Check(PatternCatalog.All.Select(p => p.Letter).Distinct().Count() == PatternCatalog.All.Count, "pattern catalog letters are unique");
+foreach (string name in new[] { "Template Method", "Proxy", "Iterator" })
+    Check(PatternCatalog.IsInBuild(PatternCatalog.All.Single(p => p.Name == name)), $"catalog retains {name}");
+Check(new[] { "template-method", "proxy", "iterator" }.All(PatternDemos.Names.Contains), "all merged demos remain registered");
 
 Console.WriteLine($"Passed {checks} iterator checks.");
 

@@ -92,12 +92,7 @@ public sealed class RevealMapCommand(ICheats cheats) : ICommand
 
     public void Execute()
     {
-<<<<<<< Updated upstream
         _hidden = _cheats.RevealMap();
-=======
-        _hidden = _world.Floor.TraverseRooms().Where(r => !r.Visited).ToList();
-        _world.RevealMap();
->>>>>>> Stashed changes
     }
 
     public void Undo()

@@ -34,7 +34,15 @@ classDiagram
     }
     class Room
     class World {
-        +RevealMap() void
+        +RevealMap() List~Room~
+    }
+    class ICheats {
+        <<interface>>
+        +RevealMap() List~Room~
+    }
+    class CheatProxy {
+        -ICheats _realCheats
+        +RevealMap() List~Room~
     }
     class RevealMapCommand {
         +Execute() void
@@ -110,7 +118,10 @@ classDiagram
     BreadthFirstRoomIterator --> Floor : finds neighbors
     BreadthFirstRoomIterator --> Room : yields
     World ..> RoomTraversal : enumerates
-    RevealMapCommand ..> RoomTraversal : captures unexplored rooms
+    ICheats <|.. World
+    ICheats <|.. CheatProxy
+    CheatProxy --> ICheats : forwards when unlocked
+    RevealMapCommand --> ICheats : reveals and saves changed rooms
     Character ..> InventoryCollection : exposes and copies items
     InventoryCollection ..> InventoryIterator : creates List snapshot iterator
     CommandHistory ..> CommandHistoryCollection : exposes history
