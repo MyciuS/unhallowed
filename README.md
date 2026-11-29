@@ -39,7 +39,7 @@ dotnet publish -c Release -r win-x64 --self-contained true -o publish/win-x64
 
 This command also works from Linux. Zip the `publish/win-x64` folder and send it.
 
-**Pattern demos:** `dotnet run -- --demo prototype` (or `bridge`, `facade`) runs a console demonstration instead of the game.
+**Pattern demos:** `dotnet run -- --demo prototype` (or `bridge`, `facade`, `command`, `iterator`) runs a console demonstration instead of the game.
 
 ## Dedicated server (headless Linux)
 
@@ -91,7 +91,7 @@ The host is authoritative and the clients only render ("dumb clients").
 
 ## Design patterns
 
-Eleven patterns are implemented so far. The rest of the code is intentionally plain, so other
+The following patterns are implemented so far. The rest of the code is intentionally plain, so other
 team members can add their own patterns.
 
 | Pattern | Where | What it does |
@@ -107,6 +107,21 @@ team members can add their own patterns.
 | **Strategy** | `Game/AI/`, `Game/Entities/Enemy.cs` | `Enemy` (Context) delegates to an `IMovementStrategy` (`ChaseMovement`, `BuzzMovement`, `KeepDistanceMovement`, `TakeCoverMovement`, `ChargeMovement`, `BounceMovement`, `JumpMovement`, `SkitterMovement`) and a list of `IAttackStrategy` (`AimedShotAttack`, `LandingRingAttack`, `SpitSprayAttack`). Each enemy subclass picks its strategies in its constructor, and `SetBehaviour` swaps them at runtime: Monstro does this when it drops below half health to enter its enraged phase. |
 | **Decorator** | `Game/Items/Stats.cs`, `Game/Items/ItemDecorators.cs` | `IStats` (Component) is all the game reads. `BaseStats` (Concrete Component) holds a character's stats before any items (each `Character` prototype sets its own). `StatsDecorator` (Decorator) wraps another `IStats` and passes every stat through; each item has a Concrete Decorator (`DamageUpDecorator`, `TearsUpDecorator`, `SpeedUpDecorator`, `RangeUpDecorator`, `HeartContainerDecorator`, `GlassCannonDecorator`) that overrides only the stats it changes. Picking up an item makes `Character.AddItem` wrap the stats in one more layer (`ItemCatalog.Decorate`), so pickup order matters: Glass Cannon doubles all the damage collected before it. |
 | **Command** | `Game/Commands/`, `DevTools/DevConsole.cs` | Each undoable cheat of the F6 console is a command object: `ICommand` (Command) has `Execute()` and `Undo()`, and `GiveItemCommand`, `HealCommand`, `ToggleCheatCommand` and `RevealMapCommand` (Concrete Commands) save what they change just before changing it, then call their Receiver, the `World` or a `Player`. `CommandHistory` (Invoker) runs them and keeps undo and redo stacks without knowing what any command does. `DevConsole` (Client) creates the commands from its buttons and offers Undo/Redo (Ctrl+Z, Ctrl+Y). `dotnet run -- --demo command` executes, undoes and redoes a sequence of cheats. |
+
+**Iterator** is implemented over three different data structures using the same
+`IEnumerable<T>` / `IEnumerator<T>` operations (`MoveNext`, `Current`, `Reset`):
+
+| Collection class | Data structure | Concrete iterator | Used by |
+|---|---|---|---|
+| `RoomTraversal` | Dictionary of connected rooms | `BreadthFirstRoomIterator` | Reveal Map and its undo command |
+| `InventoryCollection` | List of items | `InventoryIterator` | Character deep copying |
+| `CommandHistoryCollection` | Stack of commands | `CommandHistoryIterator` | F6 history display and Command demo |
+
+Each enumeration has independent state. Room traversal follows reciprocal doors in
+breadth-first order without changing exploration flags. Inventory and history iterators
+use private snapshots; traversing history never pops the real undo stack or executes
+commands. See `docs/iterator.md` and `docs/iterator-class-diagram.mmd`.
+The F6 Patterns tab includes Iterator alongside the twelve original course patterns.
 
 The earlier implementations of State, Command, Factory, Strategy, Composite and Object Pool are in
 `old-patterns/` for reference. That folder is not compiled.

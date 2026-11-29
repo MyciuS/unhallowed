@@ -79,6 +79,9 @@ public sealed class Floor(
     public Room Start { get; } = start;
     public IEnemyFactory EnemyFactory { get; } = enemyFactory;
 
+    /// <summary>Rooms reachable through doors, in breadth-first order from the chosen room or the entrance.</summary>
+    public RoomTraversal TraverseRooms(Room? from = null) => new(this, from ?? Start);
+
     public Room? Neighbor(Room room, Direction d)
     {
         var (dx, dy) = d.Offset();

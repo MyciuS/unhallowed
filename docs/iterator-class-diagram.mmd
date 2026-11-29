@@ -1,0 +1,117 @@
+classDiagram
+    direction LR
+    class Floor {
+        +Room Start
+        +TraverseRooms(Room from) RoomTraversal
+        +Neighbor(Room room, Direction direction) Room
+    }
+    class IEnumerableRoom["IEnumerable&lt;Room&gt;"] {
+        <<interface>>
+        +GetEnumerator() IEnumerator~Room~
+    }
+    class IEnumeratorRoom["IEnumerator&lt;Room&gt;"] {
+        <<interface>>
+        +Room Current
+        +MoveNext() bool
+        +Reset() void
+        +Dispose() void
+    }
+    class RoomTraversal {
+        -Floor _floor
+        -Room _start
+        +GetEnumerator() IEnumerator~Room~
+    }
+    class BreadthFirstRoomIterator {
+        -Floor _floor
+        -Room _start
+        -Queue~Room~ _pending
+        -HashSet~Room~ _seen
+        -Room _current
+        +Room Current
+        +MoveNext() bool
+        +Reset() void
+        +Dispose() void
+    }
+    class Room
+    class World {
+        +RevealMap() void
+    }
+    class RevealMapCommand {
+        +Execute() void
+        +Undo() void
+    }
+    class IEnumerableItem["IEnumerable&lt;ItemKind&gt;"] {
+        <<interface>>
+        +GetEnumerator() IEnumerator~ItemKind~
+    }
+    class IEnumeratorItem["IEnumerator&lt;ItemKind&gt;"] {
+        <<interface>>
+        +ItemKind Current
+        +MoveNext() bool
+        +Reset() void
+        +Dispose() void
+    }
+    class InventoryCollection {
+        -List~ItemKind~ _items
+        +GetEnumerator() IEnumerator~ItemKind~
+    }
+    class InventoryIterator {
+        -List~ItemKind~ _items
+        -int _index
+        +ItemKind Current
+        +MoveNext() bool
+        +Reset() void
+        +Dispose() void
+    }
+    class Character {
+        +List~ItemKind~ Items
+        +InventoryCollection Inventory
+        +DeepClone() Character
+    }
+    class IEnumerableCommand["IEnumerable&lt;ICommand&gt;"] {
+        <<interface>>
+        +GetEnumerator() IEnumerator~ICommand~
+    }
+    class IEnumeratorCommand["IEnumerator&lt;ICommand&gt;"] {
+        <<interface>>
+        +ICommand Current
+        +MoveNext() bool
+        +Reset() void
+        +Dispose() void
+    }
+    class CommandHistoryCollection {
+        -Stack~ICommand~ _commands
+        +GetEnumerator() IEnumerator~ICommand~
+    }
+    class CommandHistoryIterator {
+        -ICommand[] _snapshot
+        -Stack~ICommand~ _remaining
+        +ICommand Current
+        +MoveNext() bool
+        +Reset() void
+        +Dispose() void
+    }
+    class CommandHistory {
+        -Stack~ICommand~ _undo
+        +CommandHistoryCollection Done
+        +Undo() ICommand
+        +Redo() ICommand
+    }
+    IEnumerableRoom <|.. RoomTraversal
+    IEnumeratorRoom <|.. BreadthFirstRoomIterator
+    IEnumerableItem <|.. InventoryCollection
+    IEnumeratorItem <|.. InventoryIterator
+    IEnumerableCommand <|.. CommandHistoryCollection
+    IEnumeratorCommand <|.. CommandHistoryIterator
+    Floor ..> RoomTraversal : creates
+    Floor "1" *-- "1..*" Room : contains
+    RoomTraversal --> Floor : aggregate data
+    RoomTraversal ..> BreadthFirstRoomIterator : creates independent iterator
+    BreadthFirstRoomIterator --> Floor : finds neighbors
+    BreadthFirstRoomIterator --> Room : yields
+    World ..> RoomTraversal : enumerates
+    RevealMapCommand ..> RoomTraversal : captures unexplored rooms
+    Character ..> InventoryCollection : exposes and copies items
+    InventoryCollection ..> InventoryIterator : creates List snapshot iterator
+    CommandHistory ..> CommandHistoryCollection : exposes history
+    CommandHistoryCollection ..> CommandHistoryIterator : creates Stack snapshot iterator
