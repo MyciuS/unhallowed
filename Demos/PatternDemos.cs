@@ -9,12 +9,9 @@ public static class PatternDemos
         ["bridge"] = BridgeDemo.Run,
         ["facade"] = FacadeDemo.Run,
         ["command"] = CommandDemo.Run,
-<<<<<<< Updated upstream
         ["template-method"] = TemplateMethodDemo.Run,
         ["proxy"] = ProxyDemo.Run,
-=======
         ["iterator"] = IteratorDemo.Run,
->>>>>>> Stashed changes
     };
 
     public static IReadOnlyCollection<string> Names => All.Keys;
