@@ -6,6 +6,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd -W)"
 MD="${MAGICDRAW_HOME:-D:/MSOSA}"
+[[ -d "$MD" ]] || MD="C:/Program Files/Magic Systems of Systems Architect"
 WORK="$ROOT/tools/uml/out"
 rm -rf "$WORK" && mkdir -p "$WORK"
 
@@ -31,4 +32,11 @@ cp "$WORK/images/Isaac_Co-op_-_class_diagram.png" "$ROOT/docs/uml/game-class-dia
 cp "$WORK/images/Prototype_-_after.png" "$ROOT/docs/uml/prototype-after.png"
 cp "$WORK/images/Prototype_-_before.png" "$ROOT/docs/uml/prototype-before.png"
 cp "$WORK/images/Command_-_class_diagram.png" "$ROOT/docs/uml/command-class-diagram.png"
+cp "$WORK/images/Facade_-_after.png" "$ROOT/docs/uml/facade-after.png"
+cp "$WORK/images/Facade_-_before.png" "$ROOT/docs/uml/facade-before.png"
+cp "$WORK/images/Bridge_-_after.png" "$ROOT/docs/uml/bridge-after.png"
+cp "$WORK/images/Bridge_-_before.png" "$ROOT/docs/uml/bridge-before.png"
+cp "$WORK/images/State_-_after.png" "$ROOT/docs/uml/state-after.png"
+cp "$WORK/images/State_-_before.png" "$ROOT/docs/uml/state-before.png"
+cp "$WORK/images/Monstro_fight.png" "$ROOT/docs/uml/state-machine.png"
 echo "done: docs/uml/Isaac-Coop-model.mdzip and the diagram PNGs are up to date"
