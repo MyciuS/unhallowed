@@ -11,8 +11,10 @@ namespace Isaac.Game;
 /// The authoritative game simulation. Only the host runs it; clients just
 /// render the <see cref="Snapshot"/>s it produces.
 /// All players share one room at a time (like Isaac co-op).
+/// PROXY pattern, the Real Subject: the host reaches it through a <see cref="WorldProxy"/>,
+/// which only creates it once enough players have joined.
 /// </summary>
-public sealed partial class World
+public sealed partial class World : IGameWorld
 {
     private readonly ScoreKeeper _score;
     private readonly DungeonFacade _dungeon = new();
@@ -53,6 +55,14 @@ public sealed partial class World
     }
 
     public void RemovePlayer(int id) => Players.Remove(id);
+
+    int IGameWorld.PlayerCount => Players.Count;
+
+    bool IGameWorld.HasPlayer(int id) => Players.ContainsKey(id);
+
+    Player? IGameWorld.GetPlayer(int id) => Players.GetValueOrDefault(id);
+
+    void IGameWorld.AddPlayer(int id) => AddPlayer(id);
 
     public Player? NearestPlayer(Vector2 pos)
     {

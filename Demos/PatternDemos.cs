@@ -11,6 +11,7 @@ public static class PatternDemos
         ["command"] = CommandDemo.Run,
         ["template-method"] = TemplateMethodDemo.Run,
         ["proxy"] = ProxyDemo.Run,
+        ["memento"] = MementoDemo.Run,
     };
 
     public static IReadOnlyCollection<string> Names => All.Keys;

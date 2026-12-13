@@ -107,6 +107,7 @@ team members can add their own patterns.
 | **Strategy** | `Game/AI/`, `Game/Entities/Enemy.cs` | `Enemy` (Context) delegates to an `IMovementStrategy` (`ChaseMovement`, `BuzzMovement`, `KeepDistanceMovement`, `TakeCoverMovement`, `ChargeMovement`, `BounceMovement`, `JumpMovement`, `SkitterMovement`) and a list of `IAttackStrategy` (`AimedShotAttack`, `LandingRingAttack`, `SpitSprayAttack`). Each enemy subclass picks its strategies in its constructor, and `SetBehaviour` swaps them at runtime: Monstro does this when it drops below half health to enter its enraged phase. |
 | **Decorator** | `Game/Items/Stats.cs`, `Game/Items/ItemDecorators.cs` | `IStats` (Component) is all the game reads. `BaseStats` (Concrete Component) holds a character's stats before any items (each `Character` prototype sets its own). `StatsDecorator` (Decorator) wraps another `IStats` and passes every stat through; each item has a Concrete Decorator (`DamageUpDecorator`, `TearsUpDecorator`, `SpeedUpDecorator`, `RangeUpDecorator`, `HeartContainerDecorator`, `GlassCannonDecorator`) that overrides only the stats it changes. Picking up an item makes `Character.AddItem` wrap the stats in one more layer (`ItemCatalog.Decorate`), so pickup order matters: Glass Cannon doubles all the damage collected before it. |
 | **Command** | `Game/Commands/`, `DevTools/DevConsole.cs` | Each undoable cheat of the F6 console is a command object: `ICommand` (Command) has `Execute()` and `Undo()`, and `GiveItemCommand`, `HealCommand`, `ToggleCheatCommand` and `RevealMapCommand` (Concrete Commands) save what they change just before changing it, then call their Receiver, the `World` or a `Player`. `CommandHistory` (Invoker) runs them and keeps undo and redo stacks without knowing what any command does. `DevConsole` (Client) creates the commands from its buttons and offers Undo/Redo (Ctrl+Z, Ctrl+Y). `dotnet run -- --demo command` executes, undoes and redoes a sequence of cheats. |
+| **Proxy** | `Game/IGameWorld.cs`, `Game/WorldProxy.cs`, `Net/Sessions.cs` | A virtual proxy. `HostSession` (Client) only uses an `IGameWorld` (Subject). It gets a `WorldProxy` (Proxy), which remembers the players that join and sends a "waiting for players" snapshot. It creates the real `World` (Real Subject) once `Config.PlayersToStart` (2) players are connected, and from then on passes every call on to it. If everyone leaves, it drops the World so the next group starts fresh. Singleplayer starts at 1 player. `dotnet run -- --demo proxy` shows players joining one at a time. |
 
 The earlier implementations of State, Command, Factory, Strategy, Composite and Object Pool are in
 `old-patterns/` for reference. That folder is not compiled.
@@ -118,7 +119,6 @@ Plain code that other patterns could replace:
 | `IsaacGame` switches between the menu and the game with `if (_session == null)` | State |
 | `Enemy` runs a plain list of attack strategies | Composite (one `IAttackStrategy` made of several) |
 | `World.SpawnTear` allocates a new `Tear` for every shot | Object Pool |
-| `HostSession` / `ClientSession` behind `IGameSession` | Proxy |
 
 ## Project layout
 

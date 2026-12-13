@@ -1,7 +1,6 @@
 using System.Numerics;
 using Isaac.Core;
 using Isaac.Game;
-using Isaac.Game.Cheats;
 using Isaac.Game.Commands;
 using Isaac.Game.Entities;
 using Isaac.Game.Items;
@@ -17,8 +16,8 @@ namespace Isaac.DevTools;
 /// co-op game. The Patterns tab lists the course's required patterns and runs their demos.
 /// COMMAND pattern, the Client: the undoable cheats are made into commands and run through a
 /// <see cref="CommandHistory"/>, so Undo and Redo (Ctrl+Z, Ctrl+Y) can step back through them.
-/// PROXY pattern, the Client: every cheat goes through a <see cref="CheatProxy"/>, never straight
-/// to the World, so the cheats can be locked.
+/// MEMENTO pattern, the Caretaker: keeps one saved copy of the player for Save/Load player,
+/// without knowing what is inside it.
 /// </summary>
 public sealed class DevConsole
 {
@@ -51,7 +50,7 @@ public sealed class DevConsole
     private readonly DemoRunner _demos = new();
     private readonly CommandHistory _history = new();
     private World? _historyWorld; // the commands in the history act on this World's players
-    private CheatProxy _cheats = null!; // made together with the history, for the same World
+    private IPlayerMemento? _savedPlayer; // from Save player, null until something is saved
     private Tab _tab = Tab.Cheats;
     private int _selected;
     private int _scroll;
@@ -107,6 +106,8 @@ public sealed class DevConsole
         {
             string why = session == null
                 ? "Start a game first: Singleplayer or Host Co-op."
+                : session is HostSession
+                ? "The match has not started yet: it starts when a second player joins."
                 : "Cheats only work for the host. The host runs the only real copy of the game; " +
                   "a joined player can send nothing but movement and shooting, so nobody can cheat from a client.";
             DrawWrapped(why, Left, Top, (int)Panel.Width - 40, 18, Renderer.Text);
@@ -117,7 +118,7 @@ public sealed class DevConsole
         {
             _history.Clear();
             _historyWorld = world;
-            _cheats = new CheatProxy(world);
+            _savedPlayer = null;
         }
         HandleUndoKeys();
 
@@ -126,7 +127,7 @@ public sealed class DevConsole
         DrawWorldColumn(session, world);
         DrawToggleColumn(world);
 
-        int y = Top + 28 + 6 * (ButtonH + Gap) + 10;
+        int y = Top + 28 + 8 * (ButtonH + Gap) + 10;
         if (me != null)
             Raylib.DrawText(
                 $"P{me.Id + 1} {me.Character.Name}   HP {me.Health}/{me.Stats.MaxHealth}   DMG {me.Stats.Damage:0.#}" +
@@ -145,11 +146,25 @@ public sealed class DevConsole
         foreach (var (label, item) in ItemCheats)
         {
             if (Button(new Rectangle(x, y, ButtonW, ButtonH), label, enabled: me is { Alive: true }))
-                Run(new GiveItemCommand(_cheats, me!, item));
+                Run(new GiveItemCommand(world, me!, item));
             y += ButtonH + Gap;
         }
         if (Button(new Rectangle(x, y, ButtonW, ButtonH), "Full heal / revive", enabled: me != null))
-            Run(new HealCommand(_cheats, me!));
+            Run(new HealCommand(world, me!));
+        y += ButtonH + Gap;
+        if (Button(new Rectangle(x, y, ButtonW, ButtonH), "Save player", enabled: me != null))
+        {
+            _savedPlayer = me!.Save();
+            _status = "Saved your player";
+        }
+        y += ButtonH + Gap;
+        // Not after a game over: loading only changes the player, so the game would stay over.
+        if (Button(new Rectangle(x, y, ButtonW, ButtonH), "Load player",
+                enabled: me != null && _savedPlayer != null && !world.GameOver))
+        {
+            me!.Restore(_savedPlayer!);
+            _status = "Loaded your saved player";
+        }
     }
 
     private void DrawWorldColumn(IGameSession session, World world)
@@ -160,25 +175,20 @@ public sealed class DevConsole
         if (Button(new Rectangle(x, y, ButtonW, ButtonH), "Kill all enemies", enabled: world.Enemies.Count > 0))
         {
             _status = world.Enemies.Count == 1 ? "Killed 1 enemy" : $"Killed {world.Enemies.Count} enemies";
-            _cheats.KillAllEnemies();
-            if (_cheats.Locked) _status = LockedMessage;
+            world.KillAllEnemies();
         }
         y += ButtonH + Gap;
         if (Button(new Rectangle(x, y, ButtonW, ButtonH), "Go to boss room"))
-        {
-            _status = _cheats.EnterBossRoom() ? "Entered the boss room" : "No other boss room left to fight on this floor";
-            if (_cheats.Locked) _status = LockedMessage;
-        }
+            _status = world.EnterBossRoom() ? "Entered the boss room" : "No other boss room left to fight on this floor";
         y += ButtonH + Gap;
         if (Button(new Rectangle(x, y, ButtonW, ButtonH), "Next floor"))
         {
-            _cheats.SkipToNextFloor();
+            world.SkipToNextFloor();
             _status = $"Skipped to floor {world.Floor.Number}";
-            if (_cheats.Locked) _status = LockedMessage;
         }
         y += ButtonH + Gap;
         if (Button(new Rectangle(x, y, ButtonW, ButtonH), "Reveal map"))
-            Run(new RevealMapCommand(_cheats));
+            Run(new RevealMapCommand(world));
         y += ButtonH + Gap;
         if (Button(new Rectangle(x, y, ButtonW, ButtonH), "Restart run"))
         {
@@ -195,58 +205,30 @@ public sealed class DevConsole
         Raylib.DrawText("TOGGLES", x, Top, 16, Renderer.TextDim);
         int y = Top + 28;
         if (Button(new Rectangle(x, y, ButtonW, ButtonH), $"God mode: {OnOff(world.GodMode)}", world.GodMode))
-            Run(new ToggleCheatCommand(_cheats, Cheat.GodMode));
+            Run(new ToggleCheatCommand(world, Cheat.GodMode));
         y += ButtonH + Gap;
         if (Button(new Rectangle(x, y, ButtonW, ButtonH), $"One-shot kills: {OnOff(world.OneShotKills)}", world.OneShotKills))
-            Run(new ToggleCheatCommand(_cheats, Cheat.OneShotKills));
-        y += ButtonH + Gap;
-        if (Button(new Rectangle(x, y, ButtonW, ButtonH), _cheats.Locked ? "Cheats locked" : "Lock cheats", _cheats.Locked))
-        {
-            _cheats.Lock();
-            _status = "Cheats are locked until you quit this game";
-        }
+            Run(new ToggleCheatCommand(world, Cheat.OneShotKills));
         y += ButtonH + Gap;
         DrawHistory(x, y);
     }
 
     // -------------------------------------------------------------- commands
 
-    private const string LockedMessage = "Blocked: cheats are locked";
-
     private void Run(ICommand command)
     {
-        if (_cheats.Locked)
-        {
-            // The proxy blocks it anyway, but then it would show up in the history
-            // as if it happened, so it is run without saving it.
-            command.Execute();
-            _status = LockedMessage;
-            return;
-        }
         _history.Execute(command);
         _status = command.Name;
     }
 
     private void Undo()
     {
-        // Undo changes the game too, so it is not allowed once cheats are locked.
-        if (_cheats.Locked)
-        {
-            _status = LockedMessage;
-            return;
-        }
         var command = _history.Undo();
         if (command != null) _status = $"Undid: {command.Name}";
     }
 
     private void Redo()
     {
-        // Redo changes the game too, so it is not allowed once cheats are locked.
-        if (_cheats.Locked)
-        {
-            _status = LockedMessage;
-            return;
-        }
         var command = _history.Redo();
         if (command != null) _status = $"Redid: {command.Name}";
     }

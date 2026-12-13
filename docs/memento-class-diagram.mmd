@@ -1,0 +1,37 @@
+classDiagram
+    direction LR
+
+    class IPlayerMemento {
+        <<interface>>
+    }
+
+    class Player {
+        -Character character
+        -int health
+        -Vector2 pos
+        +Save() IPlayerMemento
+        +Restore(IPlayerMemento memento)
+    }
+
+    class Snapshot {
+        <<private nested in Player>>
+        +Character Character
+        +int Health
+        +Vector2 Pos
+    }
+
+    class DevConsole {
+        -IPlayerMemento savedPlayer
+    }
+
+    class Character {
+        +DeepClone() Character
+    }
+
+    IPlayerMemento <|.. Snapshot
+    Player -- Snapshot : nested (private) class
+    Player ..> Snapshot : creates in Save(), reads in Restore()
+    Snapshot --> "1" Character : deep copy
+    Player ..> Character : DeepClone()
+    DevConsole --> "0..1" IPlayerMemento : keeps, cannot read
+    DevConsole ..> Player : Save() / Restore()

@@ -38,7 +38,9 @@ public static class PatternCatalog
         new("m", "Template Method", "At least 2 concrete classes, sealed (final)",
             "Game/AI/AttackStrategies.cs", ["CooldownAttack"]),
         new("n", "Proxy", "The proxy and the real object share one interface",
-            "Game/Cheats/", ["ICheats", "CheatProxy"]),
+            "Game/WorldProxy.cs, IGameWorld.cs", ["IGameWorld", "WorldProxy"]),
+        new("o", "Memento", "Secure save and restore: other classes can't access the saved data",
+            "Game/Entities/Player.cs, PlayerMemento.cs", ["IPlayerMemento", "Save()", "Restore()"]),
     ];
 
     private static readonly HashSet<string> Names = CollectNames();

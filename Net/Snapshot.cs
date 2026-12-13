@@ -62,6 +62,9 @@ public sealed class Snapshot
     public byte DoorMask;
     public bool DoorsOpen;
     public string Message = "";
+    // Set while the match has not started yet (see WorldProxy); nothing else is filled in then.
+    public bool Waiting;
+    public byte PlayersJoined, PlayersNeeded;
     public List<byte> Rocks = new();
     public List<PlayerView> Players = new();
     public List<EnemyView> Enemies = new();

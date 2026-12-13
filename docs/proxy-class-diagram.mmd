@@ -1,76 +1,58 @@
 classDiagram
     direction LR
 
-    class ICheats {
+    class IGameWorld {
         <<interface>>
-        +bool GodMode
-        +bool OneShotKills
-        +KillAllEnemies()
-        +GiveItem(Player player, ItemKind item)
-        +Heal(Player player)
-        +SkipToNextFloor()
-        +EnterBossRoom() bool
-        +RevealMap() List~Room~
+        +int PlayerCount
+        +bool GameOver
+        +HasPlayer(int id) bool
+        +GetPlayer(int id) Player?
+        +AddPlayer(int id)
+        +RemovePlayer(int id)
+        +ShowMessage(string text)
+        +Restart()
+        +Update(float dt)
+        +BuildSnapshot() Snapshot
     }
 
     class World {
-        +bool GodMode
-        +bool OneShotKills
-        +KillAllEnemies()
-        +GiveItem(Player player, ItemKind item)
-        +Heal(Player player)
-        +SkipToNextFloor()
-        +EnterBossRoom() bool
-        +RevealMap() List~Room~
+        +Dictionary~int, Player~ Players
+        +bool GameOver
+        +AddPlayer(int id) Player
+        +RemovePlayer(int id)
+        +ShowMessage(string text)
+        +Restart()
+        +Update(float dt)
+        +BuildSnapshot() Snapshot
     }
 
-    class CheatProxy {
-        -ICheats realCheats
-        +bool Locked
-        +Lock()
-        +bool GodMode
-        +bool OneShotKills
-        +KillAllEnemies()
-        +GiveItem(Player player, ItemKind item)
-        +Heal(Player player)
-        +SkipToNextFloor()
-        +EnterBossRoom() bool
-        +RevealMap() List~Room~
-        -IsAllowed(string cheat) bool
+    class WorldProxy {
+        -int playersToStart
+        -SortedSet~int~ waiting
+        -World? world
+        +World? RealWorld
+        +bool Started
+        +AddPlayer(int id)
+        +RemovePlayer(int id)
+        +BuildSnapshot() Snapshot
+        -StartMatch()
     }
 
-    class DevConsole {
-        -CheatProxy cheats
-        -Run(ICommand command)
+    class HostSession {
+        -IGameWorld world
+        +World? World
+        +Update(float dt, PlayerInput input)
     }
 
-    class GiveItemCommand {
-        -ICheats cheats
+    class Snapshot {
+        +bool Waiting
+        +byte PlayersJoined
+        +byte PlayersNeeded
     }
 
-    class HealCommand {
-        -ICheats cheats
-    }
-
-    class ToggleCheatCommand {
-        -ICheats cheats
-    }
-
-    class RevealMapCommand {
-        -ICheats cheats
-    }
-
-    class GameLogger {
-        +Log(string message)
-    }
-
-    ICheats <|.. World
-    ICheats <|.. CheatProxy
-    CheatProxy --> "1" ICheats : realCheats
-    CheatProxy ..> GameLogger : logs used / blocked
-
-    DevConsole *--> "1" CheatProxy : creates for the World
-    GiveItemCommand --> ICheats
-    HealCommand --> ICheats
-    ToggleCheatCommand --> ICheats
-    RevealMapCommand --> ICheats
+    IGameWorld <|.. World
+    IGameWorld <|.. WorldProxy
+    WorldProxy --> "0..1" World : creates when 2 players joined
+    WorldProxy ..> Snapshot : "waiting" snapshot before the match
+    HostSession --> "1" IGameWorld : uses
+    HostSession ..> WorldProxy : creates

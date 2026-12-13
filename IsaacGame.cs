@@ -98,6 +98,17 @@ public sealed class IsaacGame
             return;
         }
 
+        if (snapshot.Waiting)
+        {
+            Renderer.DrawCentered(
+                $"Waiting for players ({snapshot.PlayersJoined}/{snapshot.PlayersNeeded})",
+                Config.ScreenH / 2 - 20, 28, Renderer.Text);
+            Renderer.DrawCentered("The match starts when enough players have joined. Esc to leave",
+                Config.ScreenH / 2 + 20, 18, Renderer.TextDim);
+            Raylib.DrawText(session.Status, 8, Config.ScreenH - 20, 12, new Color(255, 255, 255, 90));
+            return;
+        }
+
         Renderer.Draw(snapshot, session.LocalPlayerId);
 
         if (snapshot.GameOver)
