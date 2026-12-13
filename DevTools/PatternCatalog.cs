@@ -49,6 +49,8 @@ public static class PatternCatalog
             "Game/Visitors/, Rendering/HitboxVisitor.cs", ["IEntityVisitor", "SnapshotVisitor", "RoomReportVisitor", "HitboxVisitor"]),
         new("r", "Mediator", "Mediate between at least 3 different classes; explain how it differs from Observer",
             "Screens/, Menu.cs, DevTools/DevConsole.cs", ["IScreenMediator", "ScreenMediator", "PlayScreen"]),
+        new("s", "State", "At least 4 states in the state diagram; explain how it differs from Strategy",
+            "Game/Entities/MonstroEnemy.cs, MonstroStates.cs", ["MonstroEnemy", "IMonstroState", "MonstroWakingState"]),
     ];
 
     private static readonly HashSet<string> Names = CollectNames();
