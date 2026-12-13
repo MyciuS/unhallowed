@@ -17,6 +17,8 @@ public interface IStats : IPrototype<IStats>
     float Range { get; }      // tear lifetime in seconds
     float TearSize { get; }   // radius in pixels
     int MaxHealth { get; }    // in half hearts
+    int HitBlocks { get; }    // whole hits blocked in every room
+    int MaxHitDamage { get; } // the most one hit can cost, in half hearts
 }
 
 /// <summary>
@@ -33,6 +35,8 @@ public sealed class BaseStats : IStats
     public float Range { get; init; } = 0.75f;
     public float TearSize { get; init; } = 8f;
     public int MaxHealth { get; init; } = 6;
+    public int HitBlocks { get; init; }
+    public int MaxHitDamage { get; init; } = int.MaxValue;
 
     public IStats ShallowClone() => (IStats)MemberwiseClone();
 
@@ -56,6 +60,8 @@ public abstract class StatsDecorator(IStats inner) : IStats
     public virtual float Range => Inner.Range;
     public virtual float TearSize => Inner.TearSize;
     public virtual int MaxHealth => Inner.MaxHealth;
+    public virtual int HitBlocks => Inner.HitBlocks;
+    public virtual int MaxHitDamage => Inner.MaxHitDamage;
 
     /// <summary>Copies this layer only: the copy wraps the very same inner stats.</summary>
     public IStats ShallowClone() => (IStats)MemberwiseClone();

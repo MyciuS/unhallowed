@@ -1,6 +1,7 @@
 using System.Numerics;
 using Isaac.Core;
 using Isaac.Game.Characters;
+using Isaac.Game.Damage;
 using Isaac.Game.Dungeon;
 using Isaac.Game.Entities;
 using Isaac.Net;
@@ -17,6 +18,7 @@ public sealed partial class World
     private readonly ScoreKeeper _score;
     private readonly DungeonFacade _dungeon = new();
     private readonly CharacterRegistry _characters = CharacterRegistry.CreateDefault();
+    private readonly DamageHandler _damage;
     private float _messageTimer;
     private float _transitionCooldown;
 
@@ -26,6 +28,15 @@ public sealed partial class World
         _ = new Announcer(this, Events);
         _ = new LootDropper(Events, _dungeon);
         _ = new ActionLogger(Events);
+
+        // CHAIN OF RESPONSIBILITY pattern, the Client: the only place that knows the links and their order.
+        _damage = new GodModeHandler(this);
+        _damage
+            .SetNext(new InvulnerabilityHandler())
+            .SetNext(new HolyMantleHandler())
+            .SetNext(new WaferHandler())
+            .SetNext(new HealthHandler());
+
         StartFloor(1);
     }
 
@@ -113,6 +124,8 @@ public sealed partial class World
         Tears.Clear();
         Enemies.Clear();
         Enemies.AddRange(_dungeon.SpawnEnemies(Floor, room));
+        foreach (var p in Players.Values)
+            p.HitBlocks = p.Stats.HitBlocks;
 
         if (enteredThrough is { } dir)
         {
@@ -345,7 +358,7 @@ public sealed partial class World
 
     private void HurtPlayer(Player p, int amount)
     {
-        if (GodMode || !p.TryDamage(amount))
+        if (!p.Alive || !_damage.Handle(new Hit(p, amount)))
             return;
         Events.Publish(new PlayerHurt(p));
         if (!p.Alive)
@@ -465,6 +478,7 @@ public sealed partial class World
                     Health = (byte)p.Health,
                     MaxHealth = (byte)p.Stats.MaxHealth,
                     Blink = p.Invuln > 0,
+                    Shielded = p.HitBlocks > 0,
                     // Rounded so the JSON doesn't carry digits the HUD never shows.
                     Damage = MathF.Round(p.Stats.Damage, 2),
                     Speed = MathF.Round(p.Stats.Speed),

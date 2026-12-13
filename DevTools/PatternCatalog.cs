@@ -43,6 +43,8 @@ public static class PatternCatalog
             "Game/Dungeon/RoomTraversal.cs, Game/Items/InventoryCollection.cs, Game/Commands/CommandHistoryCollection.cs",
             ["RoomTraversal", "BreadthFirstRoomIterator", "InventoryCollection", "InventoryIterator",
                 "CommandHistoryCollection", "CommandHistoryIterator"]),
+        new("p", "Chain of Responsibility", "A chain of at least 4 elements",
+            "Game/Damage/", ["DamageHandler", "HolyMantleHandler", "WaferHandler"]),
     ];
 
     private static readonly HashSet<string> Names = CollectNames();
