@@ -27,6 +27,7 @@ public sealed class DevConsole
     private const int Left = 50;
     private const int Top = 92;
     private const int ButtonW = 250, ButtonH = 34, Gap = 8;
+    private const int PatternW = 280;
     private const int OutputSize = 12, OutputLine = 14;
 
     private static readonly Rectangle Panel = new(30, 30, Config.ScreenW - 60, Config.ScreenH - 60);
@@ -46,6 +47,8 @@ public sealed class DevConsole
         ("Speed Up", ItemKind.SpeedUp),
         ("Range Up", ItemKind.RangeUp),
         ("HP Up (+1 heart)", ItemKind.HeartContainer),
+        ("Holy Mantle", ItemKind.HolyMantle),
+        ("Wafer", ItemKind.Wafer),
     ];
 
     private readonly DemoRunner _demos = new();
@@ -126,7 +129,7 @@ public sealed class DevConsole
         DrawWorldColumn(session, world);
         DrawToggleColumn(world);
 
-        int y = Top + 28 + 6 * (ButtonH + Gap) + 10;
+        int y = Top + 28 + (ItemCheats.Length + 1) * (ButtonH + Gap) + 10; // below the items and the heal button
         if (me != null)
             Raylib.DrawText(
                 $"P{me.Id + 1} {me.Character.Name}   HP {me.Health}/{me.Stats.MaxHealth}   DMG {me.Stats.Damage:0.#}" +
@@ -296,26 +299,28 @@ public sealed class DevConsole
     {
         var patterns = PatternCatalog.All;
         int y = Top;
+        int rowH = Math.Min(ButtonH + 4, ((int)(Panel.Y + Panel.Height) - 10 - Top) / patterns.Count);
+        int buttonH = rowH - 4;
         for (int i = 0; i < patterns.Count; i++)
         {
             var p = patterns[i];
-            if (Button(new Rectangle(Left, y, ButtonW, ButtonH), "", i == _selected))
+            if (Button(new Rectangle(Left, y, PatternW, buttonH), "", i == _selected))
             {
                 _selected = i;
                 _scroll = 0;
             }
-            Raylib.DrawText($"{p.Letter}  {p.Name}", Left + 10, y + 9, 16, Renderer.Text);
+            Raylib.DrawText($"{p.Letter}  {p.Name}", Left + 10, y + (buttonH - 16) / 2, 16, Renderer.Text);
             bool merged = PatternCatalog.IsInBuild(p);
             string tag = merged ? "in build" : "missing";
-            Raylib.DrawText(tag, Left + ButtonW - 10 - Raylib.MeasureText(tag, 14), y + 10, 14, merged ? Good : Bad);
-            y += ButtonH + 4;
+            Raylib.DrawText(tag, Left + PatternW - 10 - Raylib.MeasureText(tag, 14), y + (buttonH - 14) / 2, 14, merged ? Good : Bad);
+            y += rowH;
         }
         DrawPatternDetails(patterns[_selected]);
     }
 
     private void DrawPatternDetails(PatternInfo pattern)
     {
-        int x = Left + ButtonW + 30;
+        int x = Left + PatternW + 20;
         int width = (int)(Panel.X + Panel.Width) - 20 - x;
         bool merged = PatternCatalog.IsInBuild(pattern);
         string? demo = PatternCatalog.DemoFor(pattern);

@@ -12,6 +12,7 @@ public static class PatternDemos
         ["template-method"] = TemplateMethodDemo.Run,
         ["proxy"] = ProxyDemo.Run,
         ["iterator"] = IteratorDemo.Run,
+        ["chain-of-responsibility"] = ChainOfResponsibilityDemo.Run,
     };
 
     public static IReadOnlyCollection<string> Names => All.Keys;

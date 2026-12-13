@@ -8,6 +8,8 @@ public enum ItemKind : byte
     RangeUp,
     HeartContainer,
     GlassCannon,
+    HolyMantle,
+    Wafer,
 }
 
 /// <summary>Item list, display names, and which stats decorator each item adds.</summary>
@@ -23,6 +25,8 @@ public static class ItemCatalog
         ItemKind.RangeUp => "Range Up",
         ItemKind.HeartContainer => "Heart Container",
         ItemKind.GlassCannon => "Glass Cannon",
+        ItemKind.HolyMantle => "Holy Mantle",
+        ItemKind.Wafer => "Wafer",
         _ => kind.ToString(),
     };
 
@@ -35,6 +39,8 @@ public static class ItemCatalog
         ItemKind.RangeUp => new RangeUpDecorator(stats),
         ItemKind.HeartContainer => new HeartContainerDecorator(stats),
         ItemKind.GlassCannon => new GlassCannonDecorator(stats),
+        ItemKind.HolyMantle => new HolyMantleDecorator(stats),
+        ItemKind.Wafer => new WaferDecorator(stats),
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 }

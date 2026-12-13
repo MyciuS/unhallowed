@@ -15,6 +15,7 @@ public sealed class Player
         Id = id;
         Character = character;
         Health = Stats.MaxHealth;
+        HitBlocks = Stats.HitBlocks;
     }
 
     public int Id { get; }
@@ -24,6 +25,7 @@ public sealed class Player
     public IStats Stats => Character.Stats;
     public List<ItemKind> Items => Character.Items;
     public int Health;               // half hearts
+    public int HitBlocks;            // blocks left in this room, refilled in the next one
     public float FireCooldown;
     public float Invuln;
     public Vector2 MoveIntent;       // from PlayerInput
@@ -35,24 +37,20 @@ public sealed class Player
     public void GiveItem(ItemKind item)
     {
         int oldMax = Stats.MaxHealth;
+        int oldBlocks = Stats.HitBlocks;
         Character.AddItem(item);
         // Gaining a container also fills it; losing one clamps current health.
         if (Stats.MaxHealth > oldMax) Health += Stats.MaxHealth - oldMax;
         Health = Math.Min(Health, Stats.MaxHealth);
+        // A new block is ready at once, but does not refill the ones already used in this room.
+        HitBlocks += Stats.HitBlocks - oldBlocks;
     }
 
-    /// <summary>Puts back a loadout and health saved earlier, e.g. to undo an item pickup.</summary>
-    public void RestoreLoadout(Character character, int health)
+    /// <summary>Puts back a loadout, health and hit blocks saved earlier, e.g. to undo an item pickup.</summary>
+    public void RestoreLoadout(Character character, int health, int hitBlocks)
     {
         Character = character;
         Health = health;
-    }
-
-    public bool TryDamage(int halfHearts)
-    {
-        if (!Alive || Invuln > 0) return false;
-        Health = Math.Max(0, Health - halfHearts);
-        Invuln = InvulnTime;
-        return true;
+        HitBlocks = hitBlocks;
     }
 }

@@ -28,6 +28,7 @@ public static class Renderer
     private static readonly Color HeartEmpty = new(60, 30, 30, 255);
     private static readonly Color TearBlue = new(150, 200, 255, 255);
     private static readonly Color TearRed = new(200, 40, 40, 255);
+    private static readonly Color MantleGlow = new(190, 225, 255, 190);
     public static readonly Color Text = new(235, 225, 210, 255);
     public static readonly Color TextDim = new(150, 140, 130, 255);
 
@@ -141,6 +142,8 @@ public static class Renderer
             Raylib.DrawCircleV(pos + new Vector2(6, -5) + look, 4, eye);
         }
 
+        if (p.Shielded && !dead) Raylib.DrawRing(pos, 23, 26, 0, 360, 32, MantleGlow);
+
         string label = $"P{p.Id + 1} {p.Character}";
         int w = Raylib.MeasureText(label, 14);
         Raylib.DrawText(label, (int)pos.X - w / 2, (int)pos.Y - 40, 14, local ? Color.White : TextDim);
@@ -248,6 +251,8 @@ public static class Renderer
         ItemKind.SpeedUp => new Color(250, 220, 70, 255),
         ItemKind.RangeUp => new Color(120, 230, 140, 255),
         ItemKind.HeartContainer => HeartRed,
+        ItemKind.HolyMantle => Color.White,
+        ItemKind.Wafer => new Color(235, 205, 140, 255),
         _ => new Color(200, 230, 255, 255),
     };
 
