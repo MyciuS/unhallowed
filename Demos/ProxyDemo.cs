@@ -1,52 +1,48 @@
 using Isaac.Game;
-using Isaac.Game.Cheats;
-using Isaac.Game.Entities;
-using Isaac.Game.Items;
 
 namespace Isaac.Demos;
 
 /// <summary>
-/// PROXY pattern demo. Uses the cheats through a <see cref="CheatProxy"/>, locks it,
-/// and shows that the same calls no longer reach the World.
+/// PROXY pattern demo. Players join a <see cref="WorldProxy"/> one by one, and the real
+/// <see cref="World"/> is only created when the second one is in.
 /// </summary>
 public static class ProxyDemo
 {
     public static void Run()
     {
-        Console.WriteLine("PROXY: the dev console uses the cheats through a CheatProxy, not the World");
+        Console.WriteLine("PROXY: the host uses a WorldProxy, which creates the World when 2 players are connected");
         Console.WriteLine();
-        Console.WriteLine("  Subject       ICheats");
-        Console.WriteLine("  Real subject  World");
-        Console.WriteLine("  Proxy         CheatProxy: checks the lock and logs, then calls the World");
-        Console.WriteLine("  Client        DevConsole (F6 > Cheats), the cheat commands, and this demo");
+        Console.WriteLine("  Subject       IGameWorld");
+        Console.WriteLine("  Real subject  World: building it generates a whole floor");
+        Console.WriteLine("  Proxy         WorldProxy: remembers who joined, creates the World when enough did");
+        Console.WriteLine("  Client        HostSession, and this demo");
 
-        var world = new World();
-        var player = world.AddPlayer(0);
-
-        // The proxy has the same type as the World, so the code below works with either one.
-        ICheats cheats = new CheatProxy(world);
+        // The client only sees an IGameWorld, so it works the same before and after the match starts.
+        var proxy = new WorldProxy(playersToStart: 2);
+        IGameWorld world = proxy;
 
         Console.WriteLine();
-        Console.WriteLine("== Cheats unlocked ==");
-        UseCheats(cheats, player);
-        Show(world, player);
+        Console.WriteLine("== P1 connects ==");
+        world.AddPlayer(0);
+        Show(proxy);
 
         Console.WriteLine();
-        Console.WriteLine("== Cheats locked ==");
-        ((CheatProxy)cheats).Lock();
-        UseCheats(cheats, player);
-        Show(world, player);
-        Console.WriteLine("  Nothing changed: the proxy did not pass the calls on to the World.");
+        Console.WriteLine("== P2 connects ==");
+        world.AddPlayer(1);
+        Show(proxy);
+
+        Console.WriteLine();
+        Console.WriteLine("== Both leave ==");
+        world.RemovePlayer(0);
+        world.RemovePlayer(1);
+        Show(proxy);
     }
 
-    private static void UseCheats(ICheats cheats, Player player)
+    private static void Show(WorldProxy proxy)
     {
-        cheats.GiveItem(player, ItemKind.DamageUp);
-        cheats.GodMode = !cheats.GodMode;
-    }
-
-    private static void Show(World world, Player player)
-    {
-        Console.WriteLine($"  World now: DMG {player.Stats.Damage:0.0}  ITEMS {player.Items.Count}  GOD {(world.GodMode ? "on" : "off")}");
+        var s = proxy.BuildSnapshot();
+        Console.WriteLine(proxy.Started
+            ? $"  World created: floor {s.Floor}, {s.Players.Count} players in a {s.RoomKind} room"
+            : $"  No World yet: waiting for players ({s.PlayersJoined}/{s.PlayersNeeded})");
     }
 }

@@ -1,4 +1,3 @@
-using Isaac.Game.Cheats;
 using Isaac.Game.Entities;
 
 namespace Isaac.Game.Damage;
@@ -6,9 +5,9 @@ namespace Isaac.Game.Damage;
 // CHAIN OF RESPONSIBILITY pattern, the Concrete Handlers, in the order the World links them.
 
 /// <summary>Stops every hit while the god mode cheat is on.</summary>
-public sealed class GodModeHandler(ICheats cheats) : DamageHandler
+public sealed class GodModeHandler(World world) : DamageHandler
 {
-    public override bool Handle(Hit hit) => !cheats.GodMode && base.Handle(hit);
+    public override bool Handle(Hit hit) => !world.GodMode && base.Handle(hit);
 }
 
 /// <summary>
