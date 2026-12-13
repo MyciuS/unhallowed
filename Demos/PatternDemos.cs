@@ -15,6 +15,7 @@ public static class PatternDemos
         ["chain-of-responsibility"] = ChainOfResponsibilityDemo.Run,
         ["visitor"] = VisitorDemo.Run,
         ["mediator"] = MediatorDemo.Run,
+        ["state"] = StateDemo.Run,
     };
 
     public static IReadOnlyCollection<string> Names => All.Keys;
