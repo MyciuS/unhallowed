@@ -1,4 +1,5 @@
 using System.Numerics;
+using Isaac.Core;
 using Isaac.Game;
 using Isaac.Game.Dungeon;
 using Isaac.Game.Entities;
@@ -11,7 +12,7 @@ namespace Isaac.Demos;
 /// </summary>
 public static class StateDemo
 {
-    private const float Tick = 1f / 30; // the server's simulation step
+    private const float Tick = Config.TickDt; // the server's simulation step
     private const float FightLength = 16f;
     private const float HitAt = 7f; // the players knock the boss below half health here
 
@@ -35,7 +36,7 @@ public static class StateDemo
         var timeIn = new Dictionary<BossPhase, float>();
 
         Console.WriteLine();
-        Console.WriteLine("== A fight, one 1/30 s tick at a time ==");
+        Console.WriteLine("== A fight, one 1/60 s tick at a time ==");
         Console.WriteLine("    time  from     -> to        decided by           why                           tears in 'from'");
         boss.StateChanged += (from, to) =>
         {
