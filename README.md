@@ -39,7 +39,7 @@ dotnet publish -c Release -r win-x64 --self-contained true -o publish/win-x64
 
 This command also works from Linux. Zip the `publish/win-x64` folder and send it.
 
-**Pattern demos:** `dotnet run -- --demo prototype` (or `bridge`, `facade`, `command`, `iterator`, `chain-of-responsibility`) runs a console demonstration instead of the game.
+**Pattern demos:** `dotnet run -- --demo prototype` (or `bridge`, `facade`, `command`, `iterator`, `chain-of-responsibility`, `visitor`) runs a console demonstration instead of the game.
 
 ## Dedicated server (headless Linux)
 
@@ -53,7 +53,7 @@ docker compose logs -f         # joins, leaves, restarts
 
 **Controls:** WASD to move, arrow keys to shoot, Esc to go back to the menu, and R to restart after a game over (host only).
 
-**Developer console:** F6 opens it, F6 or Esc closes it. The Cheats tab (items, heal, kill all enemies, boss room, next floor, reveal map, god mode, one-shot kills) only works in singleplayer or for the host of a co-op game, since the host runs the only real copy of the game. Items, heal, reveal map and the two toggles can be undone and redone with the Undo/Redo buttons or Ctrl+Z / Ctrl+Y. The Patterns tab lists the required patterns, shows which ones are in the current build, and runs their `--demo`s in-game.
+**Developer console:** F6 opens it, F6 or Esc closes it. The Cheats tab (items, heal, kill all enemies, boss room, next floor, reveal map, god mode, one-shot kills) only works in singleplayer or for the host of a co-op game, since the host runs the only real copy of the game. Items, heal, reveal map and the two toggles can be undone and redone with the Undo/Redo buttons or Ctrl+Z / Ctrl+Y. *Show hitboxes* draws what each entity collides with, and *Room report* writes what is in the room to `game.log`. The Patterns tab lists the required patterns, shows which ones are in the current build, and runs their `--demo`s in-game.
 
 ## Gameplay
 
@@ -109,6 +109,7 @@ team members can add their own patterns.
 | **Decorator** | `Game/Items/Stats.cs`, `Game/Items/ItemDecorators.cs` | `IStats` (Component) is all the game reads. `BaseStats` (Concrete Component) holds a character's stats before any items (each `Character` prototype sets its own). `StatsDecorator` (Decorator) wraps another `IStats` and passes every stat through; each item has a Concrete Decorator (`DamageUpDecorator`, `TearsUpDecorator`, `SpeedUpDecorator`, `RangeUpDecorator`, `HeartContainerDecorator`, `GlassCannonDecorator`, `HolyMantleDecorator`, `WaferDecorator`) that overrides only the stats it changes. Picking up an item makes `Character.AddItem` wrap the stats in one more layer (`ItemCatalog.Decorate`), so pickup order matters: Glass Cannon doubles all the damage collected before it. |
 | **Command** | `Game/Commands/`, `DevTools/DevConsole.cs` | Each undoable cheat of the F6 console is a command object: `ICommand` (Command) has `Execute()` and `Undo()`, and `GiveItemCommand`, `HealCommand`, `ToggleCheatCommand` and `RevealMapCommand` (Concrete Commands) save what they change just before changing it, then call their Receiver, the `World` or a `Player`. `CommandHistory` (Invoker) runs them and keeps undo and redo stacks without knowing what any command does. `DevConsole` (Client) creates the commands from its buttons and offers Undo/Redo (Ctrl+Z, Ctrl+Y). `dotnet run -- --demo command` executes, undoes and redoes a sequence of cheats. |
 | **Chain of Responsibility** | `Game/Damage/`, `Game/World.cs` | A `Hit` (Request) on a player passes through `DamageHandler`s (Handler) linked with `SetNext()`: `GodModeHandler`, `InvulnerabilityHandler`, `HolyMantleHandler`, `WaferHandler` and `HealthHandler` (Concrete Handlers). Each one stops the hit, lowers it, or just passes it on. `World` (Client) links the chain in its constructor and only calls the first link. The Holy Mantle and Wafer links read the player's `IStats`, so those items are ordinary decorators. `dotnet run -- --demo chain-of-responsibility` sends the same hit through in different situations and shows why the order matters. |
+| **Visitor** | `Game/Visitors/`, `Rendering/HitboxVisitor.cs`, `Game/World.cs` | `IEntityVisitor` (Visitor) has one `Visit` method for each class implementing `IEntity` (Element): `Player`, `Enemy`, `Tear` and `Pickup` (Concrete Elements). Their `Accept` calls the `Visit` that matches their own type (double dispatch). `World.Accept` (Object Structure) sends a visitor through the current room. `SnapshotVisitor` builds the network snapshot's entity lists, `RoomReportVisitor` writes a summary and `HitboxVisitor` draws hitboxes on any `ICanvas` (Concrete Visitors). `dotnet run -- --demo visitor` runs all three and adds a fourth without changing an entity. |
 
 **Iterator** is implemented over three different data structures using the same
 `IEnumerable<T>` / `IEnumerator<T>` operations (`MoveNext`, `Current`, `Reset`):
@@ -151,6 +152,7 @@ Game/        World simulation, player input, events and listeners
   Dungeon/   rooms, floor director, the two floor builders and the dungeon facade
   Entities/  player, enemies (with their AI), tears, pickups
   Items/     player stats, item decorators and item catalog
+  Visitors/  operations over everything in a room (visitor pattern)
 Net/         snapshot serialization, host and client sessions
 Rendering/   shape-based renderer (no assets needed), HUD widgets and their canvases
 IsaacGame.cs window and main loop, switches between menu and game

@@ -45,6 +45,8 @@ public static class PatternCatalog
                 "CommandHistoryCollection", "CommandHistoryIterator"]),
         new("p", "Chain of Responsibility", "A chain of at least 4 elements",
             "Game/Damage/", ["DamageHandler", "HolyMantleHandler", "WaferHandler"]),
+        new("q", "Visitor", "At least 3 visitor classes",
+            "Game/Visitors/, Rendering/HitboxVisitor.cs", ["IEntityVisitor", "SnapshotVisitor", "RoomReportVisitor", "HitboxVisitor"]),
     ];
 
     private static readonly HashSet<string> Names = CollectNames();

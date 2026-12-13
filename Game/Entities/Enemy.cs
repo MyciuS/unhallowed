@@ -1,5 +1,6 @@
 using System.Numerics;
 using Isaac.Game.AI;
+using Isaac.Game.Visitors;
 
 namespace Isaac.Game.Entities;
 
@@ -18,7 +19,7 @@ public enum EnemyKind : byte
 /// It delegates to an <see cref="IMovementStrategy"/> and a list of <see cref="IAttackStrategy"/>,
 /// which each subclass picks and which can be swapped at runtime with <see cref="SetBehaviour"/>.
 /// </summary>
-public abstract class Enemy
+public abstract class Enemy : IEntity
 {
     public static readonly EnemyKind[] Regular = [EnemyKind.Fly, EnemyKind.Gaper, EnemyKind.Spitter, EnemyKind.Charger, EnemyKind.Spider];
 
@@ -62,6 +63,8 @@ public abstract class Enemy
     public bool Dead => Hp <= 0;
     public IMovementStrategy Movement => _movement;
     public IReadOnlyList<IAttackStrategy> Attacks => _attacks;
+
+    public void Accept(IEntityVisitor visitor) => visitor.Visit(this);
 
     /// <summary>Replaces how this enemy moves and attacks.</summary>
     public void SetBehaviour(IMovementStrategy movement, params IAttackStrategy[] attacks)
