@@ -47,6 +47,8 @@ public static class PatternCatalog
             "Game/Damage/", ["DamageHandler", "HolyMantleHandler", "WaferHandler"]),
         new("q", "Visitor", "At least 3 visitor classes",
             "Game/Visitors/, Rendering/HitboxVisitor.cs", ["IEntityVisitor", "SnapshotVisitor", "RoomReportVisitor", "HitboxVisitor"]),
+        new("r", "Mediator", "Mediate between at least 3 different classes; explain how it differs from Observer",
+            "Screens/, Menu.cs, DevTools/DevConsole.cs", ["IScreenMediator", "ScreenMediator", "PlayScreen"]),
     ];
 
     private static readonly HashSet<string> Names = CollectNames();

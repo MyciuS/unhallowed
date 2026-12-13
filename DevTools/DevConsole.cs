@@ -8,6 +8,7 @@ using Isaac.Game.Items;
 using Isaac.Game.Visitors;
 using Isaac.Net;
 using Isaac.Rendering;
+using Isaac.Screens;
 using Raylib_cs;
 
 namespace Isaac.DevTools;
@@ -20,8 +21,10 @@ namespace Isaac.DevTools;
 /// <see cref="CommandHistory"/>, so Undo and Redo (Ctrl+Z, Ctrl+Y) can step back through them.
 /// PROXY pattern, the Client: every cheat goes through a <see cref="CheatProxy"/>, never straight
 /// to the World, so the cheats can be locked.
+/// MEDIATOR pattern, a Colleague: it tells the mediator when it opens, closes or wants a restart,
+/// and the mediator hands it the session to work on.
 /// </summary>
-public sealed class DevConsole
+public sealed class DevConsole(IScreenMediator mediator)
 {
     private enum Tab { Cheats, Patterns }
 
@@ -56,8 +59,8 @@ public sealed class DevConsole
 
     private readonly DemoRunner _demos = new();
     private readonly CommandHistory _history = new();
-    private World? _historyWorld; // the commands in the history act on this World's players
-    private CheatProxy _cheats = null!; // made together with the history, for the same World
+    private IGameSession? _session;
+    private CheatProxy _cheats = null!; // set whenever the session has a World
     private Tab _tab = Tab.Cheats;
     private int _selected;
     private int _scroll;
@@ -68,17 +71,35 @@ public sealed class DevConsole
 
     public bool IsOpen { get; private set; }
 
+    private World? World => (_session as HostSession)?.World;
+
+    public bool CanUndo => _history.CanUndo;
+
+    /// <summary>Starts working on another session, or on none. Old commands act on the old World's players, so they are dropped.</summary>
+    public void UseSession(IGameSession? session)
+    {
+        _session = session;
+        _status = "";
+        ForgetHistory();
+        if (World is { } world) _cheats = new CheatProxy(world);
+    }
+
+    public void ForgetHistory() => _history.Clear();
+
+    public void Toggle()
+    {
+        IsOpen = !IsOpen;
+        mediator.ConsoleToggled(IsOpen);
+    }
+
     /// <summary>
-    /// Handles the keys that open and close the console. Call before the game handles Esc. Movement
-    /// and shooting keep going to the game while the console is open: a host has to keep simulating
-    /// for the players connected to it.
+    /// Handles the keys that open and close the console. Call after the menu and the game handled
+    /// theirs, so the Esc that closes the console is not used twice.
     /// </summary>
     public void Update()
     {
-        if (Raylib.IsKeyPressed(KeyboardKey.F6))
-            IsOpen = !IsOpen;
-        else if (IsOpen && Raylib.IsKeyPressed(KeyboardKey.Escape))
-            IsOpen = false;
+        if (Raylib.IsKeyPressed(KeyboardKey.F6) || IsOpen && Raylib.IsKeyPressed(KeyboardKey.Escape))
+            Toggle();
 
         _demos.Poll();
         if (IsOpen && _tab == Tab.Patterns)
@@ -86,9 +107,9 @@ public sealed class DevConsole
     }
 
     /// <summary>Draws the console on top of everything and runs whatever was clicked.</summary>
-    public void Draw(IGameSession? session)
+    public void Draw()
     {
-        var world = (session as HostSession)?.World;
+        var world = World;
         if (_showHitboxes) world?.Accept(new HitboxVisitor(Canvas));
         if (!IsOpen)
         {
@@ -103,7 +124,7 @@ public sealed class DevConsole
         if (Button(new Rectangle(Panel.X + Panel.Width - 290, 40, 130, 32), "Cheats", _tab == Tab.Cheats)) _tab = Tab.Cheats;
         if (Button(new Rectangle(Panel.X + Panel.Width - 150, 40, 130, 32), "Patterns", _tab == Tab.Patterns)) _tab = Tab.Patterns;
 
-        if (_tab == Tab.Cheats) DrawCheats(session, world);
+        if (_tab == Tab.Cheats) DrawCheats(_session, world);
         else DrawPatterns();
     }
 
@@ -121,17 +142,11 @@ public sealed class DevConsole
             return;
         }
 
-        if (world != _historyWorld)
-        {
-            _history.Clear();
-            _historyWorld = world;
-            _cheats = new CheatProxy(world);
-        }
         HandleUndoKeys();
 
         world.Players.TryGetValue(session.LocalPlayerId, out var me);
         DrawPlayerColumn(world, me);
-        DrawWorldColumn(session, world);
+        DrawWorldColumn(world);
         DrawToggleColumn(world);
 
         int y = Top + 28 + (ItemCheats.Length + 1) * (ButtonH + Gap) + 10; // below the items and the heal button
@@ -160,7 +175,7 @@ public sealed class DevConsole
             Run(new HealCommand(_cheats, me!));
     }
 
-    private void DrawWorldColumn(IGameSession session, World world)
+    private void DrawWorldColumn(World world)
     {
         int x = Left + ButtonW + 40;
         Raylib.DrawText("ROOM AND FLOOR", x, Top, 16, Renderer.TextDim);
@@ -190,9 +205,7 @@ public sealed class DevConsole
         y += ButtonH + Gap;
         if (Button(new Rectangle(x, y, ButtonW, ButtonH), "Restart run"))
         {
-            session.RequestRestart();
-            // The restart replaces every player, so the old commands have nothing left to undo.
-            _history.Clear();
+            mediator.RestartRun();
             _status = "Run restarted";
         }
         y += ButtonH + Gap;
@@ -234,7 +247,8 @@ public sealed class DevConsole
 
     private const string LockedMessage = "Blocked: cheats are locked";
 
-    private void Run(ICommand command)
+    /// <summary>Runs a cheat and remembers it for undo.</summary>
+    public void Run(ICommand command)
     {
         if (_cheats.Locked)
         {

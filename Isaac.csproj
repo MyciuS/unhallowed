@@ -16,6 +16,7 @@
     <Compile Include="Game/**/*.cs" />
     <Compile Include="Net/**/*.cs" />
     <Compile Include="Rendering/**/*.cs" />
+    <Compile Include="Screens/**/*.cs" />
     <Compile Include="Demos/**/*.cs" />
     <Compile Include="DevTools/**/*.cs" />
   </ItemGroup>
