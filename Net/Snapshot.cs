@@ -11,6 +11,7 @@ public struct PlayerView
     public sbyte LookX, LookY;
     public byte Health, MaxHealth;
     public bool Blink;
+    public bool Shielded; // the next hit will be blocked
     public float Damage, Speed, TearsPerSecond;
     public byte ItemCount;
     public string Character;
@@ -24,6 +25,7 @@ public struct EnemyView
     public byte HpPercent;
     public bool Flash;
     public byte Height; // pixels above the ground
+    public BossPhase Phase;
 }
 
 public struct TearView

@@ -11,6 +11,12 @@ public static class PatternDemos
         ["command"] = CommandDemo.Run,
         ["template-method"] = TemplateMethodDemo.Run,
         ["proxy"] = ProxyDemo.Run,
+        ["iterator"] = IteratorDemo.Run,
+        ["chain-of-responsibility"] = ChainOfResponsibilityDemo.Run,
+        ["visitor"] = VisitorDemo.Run,
+        ["mediator"] = MediatorDemo.Run,
+        ["state"] = StateDemo.Run,
+        ["flyweight"] = FlyweightDemo.Run,
         ["memento"] = MementoDemo.Run,
     };
 

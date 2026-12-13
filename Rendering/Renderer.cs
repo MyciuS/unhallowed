@@ -26,8 +26,7 @@ public static class Renderer
     private static readonly Color RockShade = new(84, 84, 92, 255);
     private static readonly Color HeartRed = new(214, 40, 40, 255);
     private static readonly Color HeartEmpty = new(60, 30, 30, 255);
-    private static readonly Color TearBlue = new(150, 200, 255, 255);
-    private static readonly Color TearRed = new(200, 40, 40, 255);
+    private static readonly Color MantleGlow = new(190, 225, 255, 190);
     public static readonly Color Text = new(235, 225, 210, 255);
     public static readonly Color TextDim = new(150, 140, 130, 255);
 
@@ -40,6 +39,8 @@ public static class Renderer
     ];
 
     private static readonly RaylibCanvas Canvas = new();
+    // FLYWEIGHT pattern, the Client: tears that look the same are drawn with one shared sprite.
+    private static readonly TearSpriteFactory TearSprites = new();
     private static readonly MinimapWidget Minimap = new(Canvas, Config.ScreenW - MinimapWidget.Width, 0);
     private static readonly BossBarWidget BossBar = new(Canvas, Config.ScreenW / 2 - BossBarWidget.Width / 2, Config.ScreenH - 60);
 
@@ -51,7 +52,7 @@ public static class Renderer
         foreach (var p in s.Pickups) DrawPickup(p);
         foreach (var e in s.Enemies) DrawEnemy(e);
         foreach (var p in s.Players) DrawPlayer(p, p.Id == localPlayerId);
-        foreach (var t in s.Tears) DrawTear(t);
+        foreach (var t in s.Tears) TearSprites.Get(t.Radius, t.FromEnemy).Draw(W(t.X, t.Y));
         DrawHud(s, localPlayerId);
         Minimap.Draw(s);
         BossBar.Draw(s);
@@ -141,6 +142,8 @@ public static class Renderer
             Raylib.DrawCircleV(pos + new Vector2(6, -5) + look, 4, eye);
         }
 
+        if (p.Shielded && !dead) Raylib.DrawRing(pos, 23, 26, 0, 360, 32, MantleGlow);
+
         string label = $"P{p.Id + 1} {p.Character}";
         int w = Raylib.MeasureText(label, 14);
         Raylib.DrawText(label, (int)pos.X - w / 2, (int)pos.Y - 40, 14, local ? Color.White : TextDim);
@@ -159,12 +162,20 @@ public static class Renderer
             EnemyKind.Spider => new Color(40, 30, 30, 255),
             _ => new Color(200, 90, 90, 255),
         };
+        if (e.Phase == BossPhase.Enraged) body = new Color(160, 35, 35, 255);
         if (e.Flash) body = Color.White;
 
         // The shadow stays on the ground and shrinks while the body is lifted into the air.
         float lift = MathF.Min(e.Height / 80f, 0.6f);
         Raylib.DrawEllipse((int)pos.X, (int)(pos.Y + r * 0.9f), r * (1 - lift), r * 0.3f * (1 - lift), new Color(0, 0, 0, 60));
         pos.Y -= e.Height;
+
+        if (e.Kind == EnemyKind.Monstro)
+        {
+            DrawMonstro(e, pos, r, body);
+            return;
+        }
+
         switch (e.Kind)
         {
             case EnemyKind.Fly:
@@ -207,13 +218,36 @@ public static class Renderer
         }
     }
 
-    private static void DrawTear(TearView t)
+    /// <summary>Monstro looks different in each state of the fight, so players can read what it will do next.</summary>
+    private static void DrawMonstro(EnemyView e, Vector2 pos, float r, Color body)
     {
-        var pos = W(t.X, t.Y);
-        var color = t.FromEnemy ? TearRed : TearBlue;
-        Raylib.DrawCircleV(pos + new Vector2(0, t.Radius + 6), t.Radius * 0.6f, new Color(0, 0, 0, 50));
-        Raylib.DrawCircleV(pos, t.Radius, color);
-        Raylib.DrawCircleV(pos - new Vector2(t.Radius * 0.3f), t.Radius * 0.35f, new Color(255, 255, 255, 150));
+        // Squashed flat for a moment after landing.
+        float w = e.Phase == BossPhase.Landing ? r * 1.2f : r;
+        float h = e.Phase == BossPhase.Landing ? r * 0.8f : r;
+        float cy = pos.Y + (r - h);
+        Raylib.DrawEllipse((int)pos.X, (int)cy, w, h, body);
+
+        float eyeR = r * 0.18f;
+        var leftEye = new Vector2(pos.X - w * 0.35f, cy - h * 0.2f);
+        var rightEye = new Vector2(pos.X + w * 0.35f, cy - h * 0.2f);
+        if (e.Phase == BossPhase.Waking)
+        {
+            // Still asleep: closed eyes.
+            Raylib.DrawLineEx(leftEye - new Vector2(eyeR, 0), leftEye + new Vector2(eyeR, 0), 3, Color.Black);
+            Raylib.DrawLineEx(rightEye - new Vector2(eyeR, 0), rightEye + new Vector2(eyeR, 0), 3, Color.Black);
+        }
+        else
+        {
+            Raylib.DrawCircleV(leftEye, eyeR, Color.Black);
+            Raylib.DrawCircleV(rightEye, eyeR, Color.Black);
+        }
+        if (e.Phase == BossPhase.Enraged)
+        {
+            // Angry brows.
+            Raylib.DrawLineEx(leftEye + new Vector2(-eyeR * 1.4f, -eyeR * 2), leftEye + new Vector2(eyeR * 1.2f, -eyeR), 4, Color.Black);
+            Raylib.DrawLineEx(rightEye + new Vector2(eyeR * 1.4f, -eyeR * 2), rightEye + new Vector2(-eyeR * 1.2f, -eyeR), 4, Color.Black);
+        }
+        Raylib.DrawEllipse((int)pos.X, (int)(cy + h * 0.35f), w * 0.4f, h * 0.2f, new Color(60, 10, 10, 255));
     }
 
     private static void DrawPickup(PickupView p)
@@ -248,6 +282,8 @@ public static class Renderer
         ItemKind.SpeedUp => new Color(250, 220, 70, 255),
         ItemKind.RangeUp => new Color(120, 230, 140, 255),
         ItemKind.HeartContainer => HeartRed,
+        ItemKind.HolyMantle => Color.White,
+        ItemKind.Wafer => new Color(235, 205, 140, 255),
         _ => new Color(200, 230, 255, 255),
     };
 

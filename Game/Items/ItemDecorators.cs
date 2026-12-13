@@ -37,3 +37,15 @@ public sealed class GlassCannonDecorator(IStats inner) : StatsDecorator(inner)
     public override float TearSize => Inner.TearSize + 4f;
     public override int MaxHealth => Math.Max(2, Inner.MaxHealth - 2);
 }
+
+/// <summary>Blocks one whole hit in every room. Each one picked up blocks one more.</summary>
+public sealed class HolyMantleDecorator(IStats inner) : StatsDecorator(inner)
+{
+    public override int HitBlocks => Inner.HitBlocks + 1;
+}
+
+/// <summary>No hit costs more than half a heart.</summary>
+public sealed class WaferDecorator(IStats inner) : StatsDecorator(inner)
+{
+    public override int MaxHitDamage => Math.Min(Inner.MaxHitDamage, 1);
+}

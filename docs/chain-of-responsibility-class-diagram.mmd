@@ -1,0 +1,69 @@
+classDiagram
+    direction LR
+
+    class DamageHandler {
+        <<abstract>>
+        -DamageHandler next
+        +SetNext(DamageHandler next) DamageHandler
+        +Handle(Hit hit) bool
+    }
+
+    class GodModeHandler {
+        -ICheats cheats
+        +Handle(Hit hit) bool
+    }
+    class InvulnerabilityHandler {
+        +Handle(Hit hit) bool
+    }
+    class HolyMantleHandler {
+        +Handle(Hit hit) bool
+    }
+    class WaferHandler {
+        +Handle(Hit hit) bool
+    }
+    class HealthHandler {
+        +Handle(Hit hit) bool
+    }
+
+    class Hit {
+        +Player Player
+        +int Damage
+    }
+
+    class World {
+        -DamageHandler damage
+        -HurtPlayer(Player p, int amount)
+    }
+
+    class Player {
+        +int Health
+        +int HitBlocks
+        +float Invuln
+        +IStats Stats
+    }
+
+    class IStats {
+        <<interface>>
+        +int HitBlocks
+        +int MaxHitDamage
+    }
+
+    class ICheats {
+        <<interface>>
+        +bool GodMode
+    }
+
+    DamageHandler o--> "0..1" DamageHandler : next
+    DamageHandler <|-- GodModeHandler
+    DamageHandler <|-- InvulnerabilityHandler
+    DamageHandler <|-- HolyMantleHandler
+    DamageHandler <|-- WaferHandler
+    DamageHandler <|-- HealthHandler
+
+    World *--> "1" DamageHandler : links the chain, calls the first link
+    World ..> Hit : creates
+    DamageHandler ..> Hit : handles
+    Hit --> "1" Player
+    Player --> "1" IStats
+    GodModeHandler --> ICheats
+    ICheats <|.. World

@@ -13,7 +13,7 @@ public sealed class CommandHistory
     public bool CanRedo => _redo.Count > 0;
 
     /// <summary>Executed commands, the most recent first.</summary>
-    public IEnumerable<ICommand> Done => _undo;
+    public CommandHistoryCollection Done => new(_undo);
 
     public void Execute(ICommand command)
     {

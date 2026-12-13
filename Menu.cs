@@ -1,12 +1,16 @@
 using Isaac.Core;
 using Isaac.Net;
 using Isaac.Rendering;
+using Isaac.Screens;
 using Raylib_cs;
 
 namespace Isaac;
 
-/// <summary>Main menu: pick singleplayer, host, join or quit.</summary>
-public sealed class Menu(IsaacGame game)
+/// <summary>
+/// Main menu: pick singleplayer, host, join or quit.
+/// MEDIATOR pattern, a Colleague: it asks the mediator for a game and does not know who runs it.
+/// </summary>
+public sealed class Menu(IScreenMediator mediator)
 {
     private static readonly string[] Options = ["Singleplayer", "Host Co-op", "Join Co-op", "Quit"];
 
@@ -15,10 +19,25 @@ public sealed class Menu(IsaacGame game)
     private bool _editingAddress;
 
     /// <summary>Shown under the menu, e.g. why the last connection ended.</summary>
-    public string? Notice { get; set; }
+    public string? Notice { get; private set; }
+
+    public bool Visible { get; private set; } = true;
+
+    /// <summary>False while something on top of the menu needs the keyboard.</summary>
+    public bool AcceptsInput { get; set; } = true;
+
+    public void Show(string? notice)
+    {
+        Notice = notice;
+        Visible = true;
+    }
+
+    public void Hide() => Visible = false;
 
     public void Update()
     {
+        if (!Visible || !AcceptsInput)
+            return;
         if (_editingAddress)
         {
             UpdateAddressInput();
@@ -32,20 +51,26 @@ public sealed class Menu(IsaacGame game)
         if (!Raylib.IsKeyPressed(KeyboardKey.Enter) && !Raylib.IsKeyPressed(KeyboardKey.Space))
             return;
 
+        Choose(_selected);
+    }
+
+    /// <param name="option">Position in the menu, from 0.</param>
+    public void Choose(int option)
+    {
         Notice = null;
-        switch (_selected)
+        switch (option)
         {
             case 0:
-                game.StartSession(new HostSession(networked: false));
+                mediator.StartSession(new HostSession(networked: false));
                 break;
             case 1:
-                game.StartSession(new HostSession(networked: true));
+                mediator.StartSession(new HostSession(networked: true));
                 break;
             case 2:
                 _editingAddress = true;
                 break;
             case 3:
-                game.Quit();
+                mediator.Quit();
                 break;
         }
     }
@@ -68,7 +93,7 @@ public sealed class Menu(IsaacGame game)
         if (Raylib.IsKeyPressed(KeyboardKey.Enter) && _address.Length > 0)
         {
             _editingAddress = false;
-            game.StartSession(CreateClient(_address));
+            mediator.StartSession(CreateClient(_address));
         }
     }
 
@@ -87,6 +112,9 @@ public sealed class Menu(IsaacGame game)
 
     public void Draw()
     {
+        if (!Visible)
+            return;
+
         Renderer.DrawCentered(
             "THE BINDING OF ISAAC",
             110,

@@ -23,7 +23,7 @@ public sealed class Character : IPrototype<Character>
     /// the caller has to know the concrete class, so it cannot copy through <see cref="IPrototype{T}"/>.
     /// </summary>
     public Character(Character original)
-        : this(original.Name, original.Stats.DeepClone(), new List<ItemKind>(original.Items))
+        : this(original.Name, original.Stats.DeepClone(), new List<ItemKind>(original.Inventory))
     {
     }
 
@@ -38,6 +38,9 @@ public sealed class Character : IPrototype<Character>
     public string Name { get; }
     public IStats Stats { get; private set; }
     public List<ItemKind> Items { get; }
+
+    /// <summary>Iterates the item List in acquisition order without exposing it to traversal clients.</summary>
+    public InventoryCollection Inventory => new(Items);
 
     public void AddItem(ItemKind item)
     {

@@ -84,6 +84,7 @@ public static class PrototypeDemo
         {
             Speed = c.Stats.Speed, Damage = c.Stats.Damage, FireDelay = c.Stats.FireDelay, ShotSpeed = c.Stats.ShotSpeed,
             Range = c.Stats.Range, TearSize = c.Stats.TearSize, MaxHealth = c.Stats.MaxHealth,
+            HitBlocks = c.Stats.HitBlocks, MaxHitDamage = c.Stats.MaxHitDamage,
         };
         string json = JsonSerializer.Serialize(new CharacterData(c.Name, flat, c.Items), Json);
         var data = JsonSerializer.Deserialize<CharacterData>(json, Json)!;

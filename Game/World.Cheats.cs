@@ -55,9 +55,12 @@ public sealed partial class World
         return true;
     }
 
-    public void RevealMap()
+    /// <returns>The rooms that were unexplored before, so the reveal can be undone.</returns>
+    public List<Room> RevealMap()
     {
-        foreach (var room in Floor.Rooms.Values)
+        var hidden = Floor.TraverseRooms().Where(r => !r.Visited).ToList();
+        foreach (var room in hidden)
             room.Visited = true;
+        return hidden;
     }
 }
