@@ -20,7 +20,7 @@ Check(screens.Menu.AcceptsInput, "and takes them again once it is closed");
 
 screens.Menu.Choose(0);
 var session = (HostSession)screens.Play.Session!;
-var world = session.World;
+var world = session.World!;
 Check(!screens.Menu.Visible && session.Status == "Singleplayer", "choosing Singleplayer replaces the menu with a game");
 
 screens.Console.Toggle();
@@ -56,7 +56,8 @@ using (var coop = new HostSession(networked: true, port: 17777))
     screens.StartSession(coop);
     screens.Console.Toggle();
     coop.Update(0.05f, default);
-    Check(!coop.Paused && coop.World.Tick > 0, "co-op keeps running while the console is open");
+    // Only one player so far, so the WorldProxy is still waiting and there is no World yet.
+    Check(!coop.Paused && coop.World == null && coop.Latest!.Waiting, "co-op waits for a second player, unpaused, while the console is open");
     screens.Console.Toggle();
     screens.LeaveGame();
 }

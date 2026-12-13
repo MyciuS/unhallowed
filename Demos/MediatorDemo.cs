@@ -32,7 +32,7 @@ public static class MediatorDemo
         screens.Console.Toggle();
         Show("DevConsole: opened", screens);
 
-        var world = ((HostSession)screens.Play.Session!).World;
+        var world = ((HostSession)screens.Play.Session!).World!;
         uint tick = world.Tick;
         screens.Play.Session.Update(1f, default);
         Console.WriteLine($"    one second passes: the game moved {world.Tick - tick} ticks, it is paused");

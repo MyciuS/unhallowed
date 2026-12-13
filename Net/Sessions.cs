@@ -33,6 +33,8 @@ public interface IGameSession : IDisposable
 /// Runs the authoritative World. With networking enabled it also hosts a SignalR
 /// hub that accepts up to three remote players, applies their commands and
 /// broadcasts snapshots.
+/// PROXY pattern, the Client: it only talks to an <see cref="IGameWorld"/>. That is a
+/// <see cref="WorldProxy"/>, so a networked match starts once two players are connected.
 /// </summary>
 public sealed class HostSession : IGameSession
 {
@@ -45,7 +47,8 @@ public sealed class HostSession : IGameSession
         public int InFlight { get; set; }
     }
 
-    private readonly World _world = new();
+    private readonly WorldProxy _proxy;
+    private readonly IGameWorld _world;
     private readonly WebApplication? _server;
     private readonly IHubContext<GameHub>? _hub;
     private readonly HubInbox _inbox = new();
@@ -65,6 +68,9 @@ public sealed class HostSession : IGameSession
     {
         _dedicated = dedicated;
         _canPause = !networked;
+        // Singleplayer has nobody to wait for.
+        _proxy = new WorldProxy(networked ? Config.PlayersToStart : 1);
+        _world = _proxy;
         if (!dedicated) _world.AddPlayer(LocalId);
         Latest = _world.BuildSnapshot();
         if (!networked)
@@ -110,8 +116,11 @@ public sealed class HostSession : IGameSession
     public bool IsHost => true;
     public int LocalPlayerId => LocalId;
 
-    /// <summary>The authoritative game, for the host's own developer console.</summary>
-    public World World => _world;
+    /// <summary>
+    /// The authoritative game, for the host's own developer console.
+    /// Null while waiting for players, because the World does not exist yet.
+    /// </summary>
+    public World? World => _proxy.RealWorld;
     public Snapshot? Latest
     {
         get => _latest;
@@ -133,13 +142,13 @@ public sealed class HostSession : IGameSession
         switch (e)
         {
             case ClientJoined:
-                if (_world.Players.Count >= Config.MaxPlayers)
+                if (_world.PlayerCount >= Config.MaxPlayers)
                 {
                     _hub!.Clients.Client(e.ConnectionId).SendAsync(ClientMethods.Rejected, "Game is full");
                     GameLogger.Instance.Log("Rejected a player: game is full");
                     break;
                 }
-                int id = Enumerable.Range(0, Config.MaxPlayers).First(i => !_world.Players.ContainsKey(i));
+                int id = Enumerable.Range(0, Config.MaxPlayers).First(i => !_world.HasPlayer(i));
                 _remotes[e.ConnectionId] = new RemotePlayer(id);
                 _world.AddPlayer(id);
                 _hub!.Clients.Client(e.ConnectionId).SendAsync(ClientMethods.Welcome, (byte)id);
@@ -152,13 +161,11 @@ public sealed class HostSession : IGameSession
                 _world.RemovePlayer(left.Id);
                 _world.ShowMessage($"P{left.Id + 1} left");
                 GameLogger.Instance.Log($"P{left.Id + 1} left");
-                // Nobody left on the dedicated server: the next group starts a fresh run.
-                if (_dedicated && _remotes.Count == 0) _world.Restart();
                 break;
 
             case ClientInput input:
                 if (!_remotes.TryGetValue(e.ConnectionId, out var remote) ||
-                    !_world.Players.TryGetValue(remote.Id, out var player)) break;
+                    _world.GetPlayer(remote.Id) is not { } player) break;
                 input.Input.Sanitized().ApplyTo(player);
                 break;
 
@@ -182,7 +189,7 @@ public sealed class HostSession : IGameSession
 
         if (_dedicated)
             UpdateAutoRestart(dt);
-        else if (_world.Players.TryGetValue(LocalId, out var local))
+        else if (_world.GetPlayer(LocalId) is { } local)
             localInput.ApplyTo(local);
 
         // Fixed timestep simulation, independent of the render frame rate.
@@ -247,7 +254,7 @@ public sealed class HostSession : IGameSession
             maxPlayers = Config.MaxPlayers,
             startedAt = _startedAt,
             uptime = (DateTimeOffset.UtcNow - _startedAt).ToString(@"d\.hh\:mm\:ss"),
-            playerCount = s?.Players.Count ?? 0,
+            playerCount = s == null ? 0 : s.Waiting ? s.PlayersJoined : s.Players.Count,
             game = s == null
                 ? null
                 : new
@@ -256,6 +263,7 @@ public sealed class HostSession : IGameSession
                     score = s.Score,
                     room = s.RoomKind.ToString(),
                     gameOver = s.GameOver,
+                    waitingForPlayers = s.Waiting,
                     players = s.Players.Select(p => new
                     {
                         player = $"P{p.Id + 1}",

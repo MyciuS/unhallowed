@@ -1,4 +1,3 @@
-using Isaac.Game.Cheats;
 using Isaac.Game.Characters;
 using Isaac.Game.Dungeon;
 using Isaac.Game.Entities;
@@ -7,14 +6,13 @@ using Isaac.Game.Items;
 namespace Isaac.Game.Commands;
 
 // COMMAND pattern, the Concrete Commands: the dev console's cheats. Each one keeps its receiver
-// (the World's cheats, and the Player it acts on) in fields, calls it to do the work, and saves
-// what it needs to undo the work just before. The cheats are an ICheats, so the console can hand
-// them the CheatProxy instead of the World (PROXY pattern).
+// (the World, and the Player it acts on) in fields, calls it to do the work, and saves what it
+// needs to undo the work just before.
 
 /// <summary>Gives a player an item. Undo puts back the loadout, health and hit blocks the player had before.</summary>
-public sealed class GiveItemCommand(ICheats cheats, Player player, ItemKind item) : ICommand
+public sealed class GiveItemCommand(World world, Player player, ItemKind item) : ICommand
 {
-    private readonly ICheats _cheats = cheats;
+    private readonly World _world = world;
     private readonly Player _player = player;
     private readonly ItemKind _item = item;
     private Character? _before;
@@ -29,7 +27,7 @@ public sealed class GiveItemCommand(ICheats cheats, Player player, ItemKind item
         _before = _player.Character.DeepClone();
         _healthBefore = _player.Health;
         _hitBlocksBefore = _player.HitBlocks;
-        _cheats.GiveItem(_player, _item);
+        _world.GiveItem(_player, _item);
     }
 
     public void Undo()
@@ -39,9 +37,9 @@ public sealed class GiveItemCommand(ICheats cheats, Player player, ItemKind item
 }
 
 /// <summary>Refills a player's health, reviving them if they are down. Undo puts the old health back.</summary>
-public sealed class HealCommand(ICheats cheats, Player player) : ICommand
+public sealed class HealCommand(World world, Player player) : ICommand
 {
-    private readonly ICheats _cheats = cheats;
+    private readonly World _world = world;
     private readonly Player _player = player;
     private int _healthBefore;
 
@@ -50,7 +48,7 @@ public sealed class HealCommand(ICheats cheats, Player player) : ICommand
     public void Execute()
     {
         _healthBefore = _player.Health;
-        _cheats.Heal(_player);
+        _world.Heal(_player);
     }
 
     // If this brings every player back to 0 health, the World ends the game again on its next tick.
@@ -64,9 +62,9 @@ public enum Cheat
 }
 
 /// <summary>Switches a cheat on or off. Undo switches it back.</summary>
-public sealed class ToggleCheatCommand(ICheats cheats, Cheat cheat) : ICommand
+public sealed class ToggleCheatCommand(World world, Cheat cheat) : ICommand
 {
-    private readonly ICheats _cheats = cheats;
+    private readonly World _world = world;
     private readonly Cheat _cheat = cheat;
 
     public string Name => $"Toggle {(_cheat == Cheat.GodMode ? "god mode" : "one-shot kills")}";
@@ -78,23 +76,23 @@ public sealed class ToggleCheatCommand(ICheats cheats, Cheat cheat) : ICommand
     private void Flip()
     {
         if (_cheat == Cheat.GodMode)
-            _cheats.GodMode = !_cheats.GodMode;
+            _world.GodMode = !_world.GodMode;
         else
-            _cheats.OneShotKills = !_cheats.OneShotKills;
+            _world.OneShotKills = !_world.OneShotKills;
     }
 }
 
 /// <summary>Shows every room of the floor on the minimap. Undo hides the rooms that were unexplored again.</summary>
-public sealed class RevealMapCommand(ICheats cheats) : ICommand
+public sealed class RevealMapCommand(World world) : ICommand
 {
-    private readonly ICheats _cheats = cheats;
+    private readonly World _world = world;
     private List<Room> _hidden = [];
 
     public string Name => "Reveal map";
 
     public void Execute()
     {
-        _hidden = _cheats.RevealMap();
+        _hidden = _world.RevealMap();
     }
 
     public void Undo()

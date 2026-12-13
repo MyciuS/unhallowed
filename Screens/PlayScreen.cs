@@ -72,6 +72,18 @@ public sealed class PlayScreen(IScreenMediator mediator)
             return;
         }
 
+        // Sent by the WorldProxy until enough players have joined for the match to start.
+        if (snapshot.Waiting)
+        {
+            Renderer.DrawCentered(
+                $"Waiting for players ({snapshot.PlayersJoined}/{snapshot.PlayersNeeded})",
+                Config.ScreenH / 2 - 20, 28, Renderer.Text);
+            Renderer.DrawCentered("The match starts when enough players have joined. Esc to leave",
+                Config.ScreenH / 2 + 20, 18, Renderer.TextDim);
+            Raylib.DrawText(Session.Status, 8, Config.ScreenH - 20, 12, new Color(255, 255, 255, 90));
+            return;
+        }
+
         Renderer.Draw(snapshot, Session.LocalPlayerId);
 
         if (snapshot.GameOver)

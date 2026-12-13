@@ -56,4 +56,41 @@ public sealed class Player : IEntity
         Health = health;
         HitBlocks = hitBlocks;
     }
+
+    // ----------------------------------------------------------- memento
+
+    /// <summary>MEMENTO pattern, the Originator: saves this player's items, stats, health, hit blocks and position.</summary>
+    public IPlayerMemento Save()
+    {
+        // A deep copy (PROTOTYPE pattern), so items picked up after saving don't end up in the save.
+        return new Snapshot(Character.DeepClone(), Health, HitBlocks, Pos);
+    }
+
+    /// <summary>Puts the player back the way they were when <paramref name="memento"/> was saved.</summary>
+    public void Restore(IPlayerMemento memento)
+    {
+        var snapshot = (Snapshot)memento;
+        // Copied again, so the same save can be loaded more than once.
+        Character = snapshot.Character.DeepClone();
+        Health = snapshot.Health;
+        HitBlocks = snapshot.HitBlocks;
+        Pos = snapshot.Pos;
+    }
+
+    // Private, so only Player can look inside a memento.
+    private sealed class Snapshot : IPlayerMemento
+    {
+        public Snapshot(Character character, int health, int hitBlocks, Vector2 pos)
+        {
+            Character = character;
+            Health = health;
+            HitBlocks = hitBlocks;
+            Pos = pos;
+        }
+
+        public Character Character { get; }
+        public int Health { get; }
+        public int HitBlocks { get; }
+        public Vector2 Pos { get; }
+    }
 }
