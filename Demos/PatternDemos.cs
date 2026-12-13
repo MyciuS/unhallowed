@@ -13,6 +13,7 @@ public static class PatternDemos
         ["proxy"] = ProxyDemo.Run,
         ["iterator"] = IteratorDemo.Run,
         ["chain-of-responsibility"] = ChainOfResponsibilityDemo.Run,
+        ["visitor"] = VisitorDemo.Run,
     };
 
     public static IReadOnlyCollection<string> Names => All.Keys;

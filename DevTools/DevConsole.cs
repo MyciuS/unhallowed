@@ -5,6 +5,7 @@ using Isaac.Game.Cheats;
 using Isaac.Game.Commands;
 using Isaac.Game.Entities;
 using Isaac.Game.Items;
+using Isaac.Game.Visitors;
 using Isaac.Net;
 using Isaac.Rendering;
 using Raylib_cs;
@@ -51,6 +52,8 @@ public sealed class DevConsole
         ("Wafer", ItemKind.Wafer),
     ];
 
+    private static readonly RaylibCanvas Canvas = new();
+
     private readonly DemoRunner _demos = new();
     private readonly CommandHistory _history = new();
     private World? _historyWorld; // the commands in the history act on this World's players
@@ -59,6 +62,7 @@ public sealed class DevConsole
     private int _selected;
     private int _scroll;
     private string _status = "";
+    private bool _showHitboxes;
     private Font _mono;
     private bool _monoLoaded;
 
@@ -85,6 +89,7 @@ public sealed class DevConsole
     public void Draw(IGameSession? session)
     {
         var world = (session as HostSession)?.World;
+        if (_showHitboxes) world?.Accept(new HitboxVisitor(Canvas));
         if (!IsOpen)
         {
             if (world != null) DrawActiveCheats(world);
@@ -190,6 +195,15 @@ public sealed class DevConsole
             _history.Clear();
             _status = "Run restarted";
         }
+        y += ButtonH + Gap;
+        if (Button(new Rectangle(x, y, ButtonW, ButtonH), "Room report"))
+        {
+            var report = new RoomReportVisitor();
+            world.Accept(report);
+            foreach (string line in report.Lines)
+                GameLogger.Instance.Log(line);
+            _status = $"Room report written to {GameLogger.FileName}";
+        }
     }
 
     private void DrawToggleColumn(World world)
@@ -202,6 +216,10 @@ public sealed class DevConsole
         y += ButtonH + Gap;
         if (Button(new Rectangle(x, y, ButtonW, ButtonH), $"One-shot kills: {OnOff(world.OneShotKills)}", world.OneShotKills))
             Run(new ToggleCheatCommand(_cheats, Cheat.OneShotKills));
+        y += ButtonH + Gap;
+        // Only changes what this screen shows, so it is neither a cheat nor something to undo.
+        if (Button(new Rectangle(x, y, ButtonW, ButtonH), $"Show hitboxes: {OnOff(_showHitboxes)}", _showHitboxes))
+            _showHitboxes = !_showHitboxes;
         y += ButtonH + Gap;
         if (Button(new Rectangle(x, y, ButtonW, ButtonH), _cheats.Locked ? "Cheats locked" : "Lock cheats", _cheats.Locked))
         {

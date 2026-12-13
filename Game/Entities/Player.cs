@@ -1,10 +1,11 @@
 using System.Numerics;
 using Isaac.Game.Characters;
 using Isaac.Game.Items;
+using Isaac.Game.Visitors;
 
 namespace Isaac.Game.Entities;
 
-public sealed class Player
+public sealed class Player : IEntity
 {
     public const float Radius = 18f;
     public const float InvulnTime = 1.0f;
@@ -33,6 +34,8 @@ public sealed class Player
     public Vector2 LookDir = new(0, 1);
 
     public bool Alive => Health > 0;
+
+    public void Accept(IEntityVisitor visitor) => visitor.Visit(this);
 
     public void GiveItem(ItemKind item)
     {
