@@ -23,7 +23,7 @@ import com.nomagic.uml2.ext.magicdraw.statemachines.mdbehaviorstatemachines.Pseu
 
 // Builds a MagicDraw project from model.json (extracted from the C# sources): every class with
 // its attributes, operations and relationships, plus the game class diagrams, a before/after
-// pair for each of the Prototype, Facade, Bridge and State patterns, and Monstro's state machine.
+// pair for each of the Prototype, Facade, Bridge, State and Flyweight patterns, and Monstro's state machine.
 class Build extends CommandLine {
     static Map<String, String> cfg = [:]
 
@@ -58,6 +58,8 @@ class Build extends CommandLine {
         'Renderer.Canvas'                : AggregationKindEnum.COMPOSITE,
         'Renderer.Minimap'               : AggregationKindEnum.COMPOSITE,
         'Renderer.BossBar'               : AggregationKindEnum.COMPOSITE,
+        'Renderer.TearSprites'           : AggregationKindEnum.COMPOSITE,
+        'TearSpriteFactory._sprites'     : AggregationKindEnum.COMPOSITE,
         'World.Events'                   : AggregationKindEnum.COMPOSITE,
         'Floor.Rooms'                    : AggregationKindEnum.COMPOSITE,
         'Room.Pickups'                   : AggregationKindEnum.COMPOSITE,
@@ -104,10 +106,16 @@ class Build extends CommandLine {
         safe('registry clones through IPrototype') { usage('CharacterRegistry', 'IPrototype', false) }
         // The facade reaches the enemy family through floor.EnemyFactory, an instance call the extractor can't see.
         safe('facade spawns through IEnemyFactory') { usage('DungeonFacade', 'IEnemyFactory', false) }
+        // Renderer reaches these through `s.Tears` and the factory's result, which the extractor can't see.
+        safe('renderer draws tear sprites') { usage('Renderer', 'TearSprite', false) }
+        def renderer = byName['Renderer'], tearView = byName['TearView'] // usage() skips data types
+        def reads = use(renderer, tearView, false) // outside safe {}: Groovy has its own use() inside closures
+        dependencies << [reads, renderer, tearView]
         def before = buildBeforeModel()
         def facadeBefore = buildFacadeBeforeModel()
         def bridgeBefore = buildBridgeBeforeModel()
         def stateBefore = buildStateBeforeModel()
+        def flyweightBefore = buildFlyweightBeforeModel()
         Map machine = null
         safe('monstro state machine') { machine = buildStateMachine() }
 
@@ -122,6 +130,8 @@ class Build extends CommandLine {
         def bridgeBeforeDiagram = classDiagram(pkg('Bridge pattern'), 'Bridge - before')
         def stateAfter = classDiagram(pkg('State pattern'), 'State - after')
         def stateBeforeDiagram = classDiagram(pkg('State pattern'), 'State - before')
+        def flyweightAfter = classDiagram(pkg('Flyweight pattern'), 'Flyweight - after')
+        def flyweightBeforeDiagram = classDiagram(pkg('Flyweight pattern'), 'Flyweight - before')
         def machineDiagram = machine ? stateMachineDiagram(machine.sm, 'Monstro fight') : null
         safe('main diagram') { fillMainDiagram(main) }
         safe('full diagram') { fillFullDiagram(full, types) }
@@ -134,11 +144,13 @@ class Build extends CommandLine {
         safe('bridge before diagram') { fillPatternBeforeDiagram(bridgeBeforeDiagram, bridgeBefore) }
         safe('state after diagram') { fillStateAfterDiagram(stateAfter) }
         safe('state before diagram') { fillPatternBeforeDiagram(stateBeforeDiagram, stateBefore) }
+        safe('flyweight after diagram') { fillFlyweightAfterDiagram(flyweightAfter) }
+        safe('flyweight before diagram') { fillPatternBeforeDiagram(flyweightBeforeDiagram, flyweightBefore) }
         if (machineDiagram) safe('state machine diagram') { fillStateMachineDiagram(machineDiagram, machine) }
         SessionManager.getInstance().closeSession(project)
 
         def diagrams = [main, full, after, beforeDiagram, command, facadeAfter, facadeBeforeDiagram, bridgeAfter, bridgeBeforeDiagram,
-                        stateAfter, stateBeforeDiagram, machineDiagram].findAll { it != null }
+                        stateAfter, stateBeforeDiagram, flyweightAfter, flyweightBeforeDiagram, machineDiagram].findAll { it != null }
         diagrams.each { d -> safe("layout ${d.getHumanName()}") { d.open(); Layouting.layout(d) } }
 
         println "MODEL classifiers=${byName.size()} datatypes=${datatypes.size()} problems=${problems.size()}"
@@ -403,6 +415,28 @@ class Build extends CommandLine {
         [shapes: [enemy, monstro, movement, attack], note: note]
     }
 
+    // Flyweight "before": three circles per tear and frame, drawn straight from the view.
+    Map buildFlyweightBeforeModel() {
+        def p = pkg('Flyweight pattern::Before')
+        def renderer = newClass(p, 'Renderer'), raylib = newClass(p, 'Raylib')
+        def snapshot = byName['Snapshot'], tear = byName['TearView']
+        ['TearBlue', 'TearRed'].each { def a = simpleAttr(renderer, it, dt('Color')); a.setStatic(true); a.setVisibility(VisibilityKindEnum.PRIVATE) }
+        simpleOp(renderer, 'Draw', [['s', snapshot], ['localPlayerId', 'int']], null).setStatic(true)
+        def draw = simpleOp(renderer, 'DrawTear', [['t', tear]], null)
+        draw.setStatic(true)
+        draw.setVisibility(VisibilityKindEnum.PRIVATE)
+        simpleOp(raylib, 'DrawCircleV', [['center', 'Vector2'], ['radius', 'float'], ['color', 'Color']], null).setStatic(true)
+        use(renderer, raylib, false)
+        use(renderer, tear, false)
+
+        def note = ef.createCommentInstance()
+        note.setBody('Before Flyweight: Renderer built every tear out of three circles, every frame, even when dozens of ' +
+                     'tears looked exactly the same. Giving each tear a picture of its own instead would draw faster but ' +
+                     'keep one copy of the same pixels per tear (2.3 MB for 1,000 tears).')
+        note.setOwner(p)
+        [shapes: [renderer, raylib, tear], note: note]
+    }
+
     // Monstro's fight as a UML state machine, owned by MonstroEnemy as its classifier behaviour.
     // Each transition is the boss.ChangeState(...) call in the state class it starts from.
     Map buildStateMachine() {
@@ -647,6 +681,26 @@ class Build extends CommandLine {
         pem.createShapeElement(note, view)
     }
 
+    // Client (Renderer) -> Flyweight Factory (TearSpriteFactory) -> Flyweight (TearSprite); TearView holds the extrinsic state.
+    def fillFlyweightAfterDiagram(view) {
+        def shapes = [:]
+        ['TearSpriteFactory', 'TearSprite', 'Renderer', 'TearView'].each { n ->
+            def shape = shapes[byName[n]] = pem.createShapeElement(byName[n], view, false)
+            if (n == 'Renderer') suppress(shape)
+            else if (n == 'TearView') showAttributes(shape)
+        }
+        (structural + dependencies).each { rel, from, to ->
+            if (shapes[from] && shapes[to])
+                safe("flyweight path ${from.getName()}->${to.getName()}") { pem.createPathElement(rel, shapes[from], shapes[to]) }
+        }
+        def note = ef.createCommentInstance()
+        note.setBody('After Flyweight: a TearSprite is the picture of one kind of tear. Its fields are intrinsic state: they ' +
+                     'never change and are shared. Where a tear is stays in TearView (X, Y: extrinsic state) and is passed to ' +
+                     'Draw(position). Renderer (client) asks TearSpriteFactory, which paints a sprite once per radius and side.')
+        note.setOwner(pkg('Flyweight pattern'))
+        pem.createShapeElement(note, view)
+    }
+
     def stateMachineDiagram(sm, String name) {
         def d = ModelElementsManager.getInstance().createDiagram(DiagramTypeConstants.UML_STATECHART_DIAGRAM, sm)
         d.setName(name)
@@ -669,6 +723,7 @@ class Build extends CommandLine {
         before.shapes.each { el ->
             def shape = pem.createShapeElement(el, view, true)
             if (el.getOwner() != before.note.getOwner()) hidePrivate(el, shape)
+            if (el.getName() == 'TearView') showAttributes(shape)
         }
         pem.createShapeElement(before.note, view)
     }

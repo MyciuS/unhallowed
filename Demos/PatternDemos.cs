@@ -16,6 +16,7 @@ public static class PatternDemos
         ["visitor"] = VisitorDemo.Run,
         ["mediator"] = MediatorDemo.Run,
         ["state"] = StateDemo.Run,
+        ["flyweight"] = FlyweightDemo.Run,
     };
 
     public static IReadOnlyCollection<string> Names => All.Keys;
