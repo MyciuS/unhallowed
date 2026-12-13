@@ -31,6 +31,7 @@ import java.awt.Rectangle
 //     the classes as they were before each pattern are in its "prieš" subpackages
 // It locks only the packages and the diagram it adds to, and stops if somebody else holds them.
 // Needs AddState.groovy's result. Edit > Undo reverts it; Commit Project (Ctrl+K) publishes it and releases the locks.
+// Lithuanian letters in strings are unicode escapes, so they do not depend on the encoding MagicDraw reads the file with.
 class FlyweightImporter {
     static final String ROOT = 'real shit nebent destytojas sakys kazka kito'
 
@@ -66,11 +67,11 @@ class FlyweightImporter {
             home = newPackage(patterns, 'Flyweight')
             def flyweight = buildFlyweight()
             drawFrame(main, flyweight)
-            def folder = newPackage(root, 'Prieš ir po diagramos')
-            diagrams << diagram(folder, 'Flyweight - prieš', flyweightBefore(newPackage(folder, 'Flyweight prieš')))
+            def folder = newPackage(root, 'Prie\u0161 ir po diagramos')
+            diagrams << diagram(folder, 'Flyweight - prie\u0161', flyweightBefore(newPackage(folder, 'Flyweight prie\u0161')))
             diagrams << diagram(folder, 'Flyweight - po', [els: flyweight.els, rels: flyweight.rels,
-                note: 'Po Flyweight: TearSprite yra vienos rūšies ašaros paveikslėlis. Jo laukai (intrinsic) nesikeičia ir yra bendri visoms vienodoms ašaroms. Vieta (X, Y – extrinsic) lieka TearView ir perduodama į Draw(position). TearSpriteFactory kiekvieną paveikslėlį nupiešia tik vieną kartą.'])
-            diagrams << diagram(folder, 'State - prieš', stateBefore(newPackage(folder, 'State prieš')))
+                note: 'Po Flyweight: TearSprite yra vienos r\u016b\u0161ies a\u0161aros paveiksl\u0117lis. Jo laukai (intrinsic) nesikei\u010dia ir yra bendri visoms vienodoms a\u0161aroms. Vieta (X, Y \u2013 extrinsic) lieka TearView ir perduodama \u012f Draw(position). TearSpriteFactory kiekvien\u0105 paveiksl\u0117l\u012f nupie\u0161ia tik vien\u0105 kart\u0105.'])
+            diagrams << diagram(folder, 'State - prie\u0161', stateBefore(newPackage(folder, 'State prie\u0161')))
             diagrams << diagram(folder, 'State - po', stateAfter(patterns))
             sm.closeSession(project)
         } catch (Throwable t) {
@@ -120,7 +121,7 @@ class FlyweightImporter {
         op(raylib, '+', 'DrawCircleV', [['center', 'Vector2'], ['radius', 'float'], ['color', 'Color']]).setStatic(true)
         def view = made.TearView
         [els: [renderer, raylib, view], rels: [use(renderer, raylib, pkg), use(renderer, view, pkg)],
-         note: 'Prieš Flyweight: Renderer kiekvieną ašarą kiekviename kadre piešė iš trijų apskritimų, net jei dešimtys ašarų atrodė vienodai. Jei kiekviena ašara turėtų savo paveikslėlį, 1000 ašarų užimtų 2,3 MB vienodų pikselių.']
+         note: 'Prie\u0161 Flyweight: Renderer kiekvien\u0105 a\u0161ar\u0105 kiekviename kadre pie\u0161\u0117 i\u0161 trij\u0173 apskritim\u0173, net jei de\u0161imtys a\u0161ar\u0173 atrod\u0117 vienodai. Jei kiekviena a\u0161ara tur\u0117t\u0173 savo paveiksl\u0117l\u012f, 1000 a\u0161ar\u0173 u\u017eimt\u0173 2,3 MB vienod\u0173 pikseli\u0173.']
     }
 
     Map stateBefore(pkg) {
@@ -141,7 +142,7 @@ class FlyweightImporter {
         CoreHelper.setSupplierElement(g, enemy)
         g.setOwner(boss)
         [els: [movement, attack, enemy, boss], rels: [[g, boss, enemy], use(enemy, movement, pkg), use(enemy, attack, pkg)],
-         note: 'Prieš State: bosas turėjo dvi fazes ir vėliavą _enraged tarp jų. OnDamaged() vieną kartą sukeisdavo strategijas, kai lieka mažiau nei pusė gyvybių. Grįžti į ankstesnę fazę ar keisti fazę pagal laiką ar nusileidimą nebuvo galima; kiekviena nauja fazė būtų dar viena vėliava ir dar vienas if.']
+         note: 'Prie\u0161 State: bosas tur\u0117jo dvi fazes ir v\u0117liav\u0105 _enraged tarp j\u0173. OnDamaged() vien\u0105 kart\u0105 sukeisdavo strategijas, kai lieka ma\u017eiau nei pus\u0117 gyvybi\u0173. Gr\u012f\u017eti \u012f ankstesn\u0119 faz\u0119 ar keisti faz\u0119 pagal laik\u0105 ar nusileidim\u0105 nebuvo galima; kiekviena nauja faz\u0117 b\u016bt\u0173 dar viena v\u0117liava ir dar vienas if.']
     }
 
     // The elements the AddState macro made, with the relationships they already have.
@@ -157,7 +158,7 @@ class FlyweightImporter {
         def link = boss.getOwnedAttribute().find { it.getName() == 'State' }?.getAssociation()
         if (link) rels << [link, boss, state]
         [els: [boss] + els, rels: rels.findAll { it },
-         note: 'Po State: MonstroEnemy (Context) laiko vieną IMonstroState. Įėjusi būsena (Enter) duoda bosui tos fazės judėjimo ir atakų strategijas, o Update() pati nusprendžia, kada pereiti į kitą būseną (ChangeState). Perėjimai – būsenų diagramoje „Monstro fight“.']
+         note: 'Po State: MonstroEnemy (Context) laiko vien\u0105 IMonstroState. \u012e\u0117jusi b\u016bsena (Enter) duoda bosui tos faz\u0117s jud\u0117jimo ir atak\u0173 strategijas, o Update() pati nusprend\u017eia, kada pereiti \u012f kit\u0105 b\u016bsen\u0105 (ChangeState). Per\u0117jimai \u2013 b\u016bsen\u0173 diagramoje \u201eMonstro fight\u201c.']
     }
 
     // -------------------------------------------------------------- diagrams
