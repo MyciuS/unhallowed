@@ -66,6 +66,13 @@ It also gives the model's other (editable) copies of `MonstroEnemy` the same mem
 Run it like the Facade/Bridge macro, with the class diagram that has the Facade frame as the active tab.
 Edit > Undo (up to three times) reverts it, and running it again does nothing.
 
+`AddFlyweight.groovy` adds the Flyweight pattern to the same model, after `AddState.groovy`:
+
+- a `Flyweight` package with `TearSprite`, `TearSpriteFactory`, `Renderer` and `TearView`, drawn next to the State frame on `patterns`
+- a `Prieš ir po diagramos` package with before/after class diagrams for State and Flyweight
+
+It locks only what it adds to, and changes nothing if somebody else holds those locks or the package already exists.
+
 `FixAbstractInterfaces.groovy` marks `ICanvas` and `IMonstroState` abstract. MagicDraw's validation draws a
 red box around a classifier that has abstract operations but isn't abstract itself; both macros now set it.
 
