@@ -12,7 +12,7 @@ Schema), so this folder does it instead:
    - generalizations, interface realizations and associations, with composition/aggregation where
      the code owns the object
    - laid-out class diagrams: the main classes, the whole game, and a *before* and *after* diagram
-     for each of Prototype, Facade, Bridge and State, plus *Command - class diagram*
+     for each of Prototype, Facade, Bridge, State and Flyweight, plus *Command - class diagram*
    - the Monstro boss's state machine ("Monstro fight": 5 states, 7 transitions), owned by
      `MonstroEnemy` (`docs/uml/state-machine.png`)
 
