@@ -51,6 +51,8 @@ public static class PatternCatalog
             "Screens/, Menu.cs, DevTools/DevConsole.cs", ["IScreenMediator", "ScreenMediator", "PlayScreen"]),
         new("s", "State", "At least 4 states in the state diagram; explain how it differs from Strategy",
             "Game/Entities/MonstroEnemy.cs, MonstroStates.cs", ["MonstroEnemy", "IMonstroState", "MonstroWakingState"]),
+        new("t", "Flyweight", "Measure speed and memory use with and without it",
+            "Rendering/TearSprite.cs, TearSpriteFactory.cs", ["TearSprite", "TearSpriteFactory"]),
     ];
 
     private static readonly HashSet<string> Names = CollectNames();
