@@ -19,9 +19,11 @@ import com.nomagic.uml2.ext.jmi.helpers.StereotypesHelper
 import com.nomagic.uml2.ext.magicdraw.classes.mdkernel.AggregationKindEnum
 import com.nomagic.uml2.ext.magicdraw.classes.mdkernel.ParameterDirectionKindEnum
 import com.nomagic.uml2.ext.magicdraw.classes.mdkernel.VisibilityKindEnum
+import com.nomagic.uml2.ext.magicdraw.statemachines.mdbehaviorstatemachines.PseudostateKindEnum
 
 // Builds a MagicDraw project from model.json (extracted from the C# sources): every class with
-// its attributes, operations and relationships, plus the game and Prototype class diagrams.
+// its attributes, operations and relationships, plus the game class diagrams, a before/after
+// pair for each of the Prototype, Facade, Bridge and State patterns, and Monstro's state machine.
 class Build extends CommandLine {
     static Map<String, String> cfg = [:]
 
@@ -47,7 +49,15 @@ class Build extends CommandLine {
         'World.Enemies'                  : AggregationKindEnum.COMPOSITE,
         'World.Tears'                    : AggregationKindEnum.COMPOSITE,
         'World._characters'              : AggregationKindEnum.COMPOSITE,
-        'World._director'                : AggregationKindEnum.COMPOSITE,
+        'World._dungeon'                 : AggregationKindEnum.COMPOSITE,
+        'LootDropper._dungeon'           : AggregationKindEnum.SHARED,
+        'DungeonFacade._director'        : AggregationKindEnum.COMPOSITE,
+        'DungeonFacade._standardBuilder' : AggregationKindEnum.COMPOSITE,
+        'DungeonFacade._bossRushBuilder' : AggregationKindEnum.COMPOSITE,
+        'HudWidget.Canvas'               : AggregationKindEnum.SHARED,
+        'Renderer.Canvas'                : AggregationKindEnum.COMPOSITE,
+        'Renderer.Minimap'               : AggregationKindEnum.COMPOSITE,
+        'Renderer.BossBar'               : AggregationKindEnum.COMPOSITE,
         'World.Events'                   : AggregationKindEnum.COMPOSITE,
         'Floor.Rooms'                    : AggregationKindEnum.COMPOSITE,
         'Room.Pickups'                   : AggregationKindEnum.COMPOSITE,
@@ -60,6 +70,7 @@ class Build extends CommandLine {
         'DevConsole._history'            : AggregationKindEnum.COMPOSITE,
         'CommandHistory._undo'           : AggregationKindEnum.SHARED,
         'CommandHistory._redo'           : AggregationKindEnum.SHARED,
+        'MonstroEnemy.State'             : AggregationKindEnum.COMPOSITE,
     ]
 
     protected byte execute() {
@@ -91,21 +102,44 @@ class Build extends CommandLine {
         }
         types.each { t -> safe("deps of ${t.name}") { addDependencies(t) } }
         safe('registry clones through IPrototype') { usage('CharacterRegistry', 'IPrototype', false) }
+        // The facade reaches the enemy family through floor.EnemyFactory, an instance call the extractor can't see.
+        safe('facade spawns through IEnemyFactory') { usage('DungeonFacade', 'IEnemyFactory', false) }
         def before = buildBeforeModel()
+        def facadeBefore = buildFacadeBeforeModel()
+        def bridgeBefore = buildBridgeBeforeModel()
+        def stateBefore = buildStateBeforeModel()
+        Map machine = null
+        safe('monstro state machine') { machine = buildStateMachine() }
 
         def main = classDiagram(pkg('Isaac'), 'Isaac Co-op - main classes')
         def full = classDiagram(pkg('Isaac'), 'Isaac Co-op - class diagram')
         def after = classDiagram(pkg('Prototype pattern'), 'Prototype - after')
         def beforeDiagram = classDiagram(pkg('Prototype pattern'), 'Prototype - before')
         def command = classDiagram(pkg('Command pattern'), 'Command - class diagram')
+        def facadeAfter = classDiagram(pkg('Facade pattern'), 'Facade - after')
+        def facadeBeforeDiagram = classDiagram(pkg('Facade pattern'), 'Facade - before')
+        def bridgeAfter = classDiagram(pkg('Bridge pattern'), 'Bridge - after')
+        def bridgeBeforeDiagram = classDiagram(pkg('Bridge pattern'), 'Bridge - before')
+        def stateAfter = classDiagram(pkg('State pattern'), 'State - after')
+        def stateBeforeDiagram = classDiagram(pkg('State pattern'), 'State - before')
+        def machineDiagram = machine ? stateMachineDiagram(machine.sm, 'Monstro fight') : null
         safe('main diagram') { fillMainDiagram(main) }
         safe('full diagram') { fillFullDiagram(full, types) }
         safe('after diagram') { fillAfterDiagram(after) }
         safe('before diagram') { fillBeforeDiagram(beforeDiagram, before) }
         safe('command diagram') { fillCommandDiagram(command) }
+        safe('facade after diagram') { fillFacadeAfterDiagram(facadeAfter) }
+        safe('facade before diagram') { fillPatternBeforeDiagram(facadeBeforeDiagram, facadeBefore) }
+        safe('bridge after diagram') { fillBridgeAfterDiagram(bridgeAfter) }
+        safe('bridge before diagram') { fillPatternBeforeDiagram(bridgeBeforeDiagram, bridgeBefore) }
+        safe('state after diagram') { fillStateAfterDiagram(stateAfter) }
+        safe('state before diagram') { fillPatternBeforeDiagram(stateBeforeDiagram, stateBefore) }
+        if (machineDiagram) safe('state machine diagram') { fillStateMachineDiagram(machineDiagram, machine) }
         SessionManager.getInstance().closeSession(project)
 
-        [main, full, after, beforeDiagram, command].each { d -> safe("layout ${d.getHumanName()}") { d.open(); Layouting.layout(d) } }
+        def diagrams = [main, full, after, beforeDiagram, command, facadeAfter, facadeBeforeDiagram, bridgeAfter, bridgeBeforeDiagram,
+                        stateAfter, stateBeforeDiagram, machineDiagram].findAll { it != null }
+        diagrams.each { d -> safe("layout ${d.getHumanName()}") { d.open(); Layouting.layout(d) } }
 
         println "MODEL classifiers=${byName.size()} datatypes=${datatypes.size()} problems=${problems.size()}"
         problems.each { println "  PROBLEM: $it" }
@@ -116,7 +150,7 @@ class Build extends CommandLine {
 
         def images = new File(cfg.images)
         images.mkdirs()
-        [main, full, after, beforeDiagram, command].each { d ->
+        diagrams.each { d ->
             safe("image ${d.getName()}") {
                 ImageExporter.export(d, ImageExporter.PNG, new File(images, d.getName().replaceAll(/[^A-Za-z0-9-]+/, '_') + '.png'))
             }
@@ -151,6 +185,7 @@ class Build extends CommandLine {
 
     def addBases(Map t) {
         def el = byName[base(t.name)]
+        if (t.kind == 'enum') return // "enum BossPhase : byte" names the storage type, not a base class
         t.bases.each { String b ->
             def sup = byName[b] ?: external(b)
             String supKind = kindOf[b] ?: (b ==~ /I[A-Z].*/ ? 'interface' : 'class')
@@ -280,6 +315,163 @@ class Build extends CommandLine {
         [world: world, player: player, stats: stats, itemKind: itemKind, note: note]
     }
 
+    // Facade "before": World and LootDropper drove the dungeon subsystems themselves.
+    Map buildFacadeBeforeModel() {
+        def p = pkg('Facade pattern::Before')
+        def world = newClass(p, 'World'), loot = newClass(p, 'LootDropper')
+        def director = byName['FloorDirector'], builder = byName['IFloorBuilder']
+        def standard = byName['StandardFloorBuilder'], bossRush = byName['BossRushFloorBuilder']
+        def enemies = byName['IEnemyFactory'], pickups = byName['PickupFactory']
+
+        [['_director', director], ['_standardBuilder', builder], ['_bossRushBuilder', builder]].each { n, ty ->
+            def end = association(world, ty, AggregationKindEnum.COMPOSITE)
+            end.setName(n); end.setVisibility(VisibilityKindEnum.PRIVATE); CoreHelper.setMultiplicity('1', end)
+        }
+        simpleOp(world, 'StartFloor', [['number', 'int']], null)
+        simpleOp(world, 'EnterRoom', [['room', byName['Room']], ['enteredThrough', byName['Direction']]], null)
+        use(world, standard, true)
+        use(world, bossRush, true)
+        use(world, enemies, false)
+        use(world, loot, true)
+
+        simpleOp(loot, 'LootDropper', [['events', byName['EventBus']]], null)
+        simpleOp(loot, 'OnEvent', [['e', byName['RoomCleared']]], null)
+        use(loot, pickups, false)
+
+        def note = ef.createCommentInstance()
+        note.setBody('Before Facade: World picked the floor builder, ran FloorDirector and asked the floor\'s IEnemyFactory ' +
+                     'for every spawn; LootDropper decided the room reward and called PickupFactory itself. Both clients ' +
+                     'depended on every dungeon subsystem and repeated how they fit together.')
+        note.setOwner(p)
+        [shapes: [world, loot, director, builder, standard, bossRush, enemies, pickups], note: note]
+    }
+
+    // Bridge "before": Renderer drew each HUD part straight into the Raylib window.
+    Map buildBridgeBeforeModel() {
+        def p = pkg('Bridge pattern::Before')
+        def renderer = newClass(p, 'Renderer'), raylib = newClass(p, 'Raylib')
+        def snapshot = byName['Snapshot']
+        simpleOp(renderer, 'Draw', [['s', snapshot], ['localPlayerId', 'int']], null)
+        simpleOp(renderer, 'DrawHud', [['s', snapshot], ['localPlayerId', 'int']], null)
+        simpleOp(renderer, 'DrawMinimap', [['s', snapshot]], null)
+        simpleOp(renderer, 'DrawBossBar', [['s', snapshot]], null)
+        simpleOp(renderer, 'DrawCentered', [['text', 'string'], ['y', 'int'], ['size', 'int'], ['color', 'Color'], ['shadow', 'bool']], null)
+        simpleOp(raylib, 'DrawRectangle', [['x', 'int'], ['y', 'int'], ['width', 'int'], ['height', 'int'], ['color', 'Color']], null)
+        simpleOp(raylib, 'DrawText', [['text', 'string'], ['x', 'int'], ['y', 'int'], ['size', 'int'], ['color', 'Color']], null)
+        simpleOp(raylib, 'MeasureText', [['text', 'string'], ['size', 'int']], dt('int'))
+        raylib.getOwnedOperation().each { it.setStatic(true) }
+        use(renderer, raylib, false)
+        use(renderer, snapshot, false)
+
+        def note = ef.createCommentInstance()
+        note.setBody('Before Bridge: DrawMinimap and DrawBossBar called Raylib directly, so the HUD could only be drawn ' +
+                     'into the game window. Exporting it to SVG would have meant a copy of every widget per device ' +
+                     '(widgets x devices classes).')
+        note.setOwner(p)
+        [shapes: [renderer, raylib, snapshot], note: note]
+    }
+
+    // State "before": MonstroEnemy swapped its strategies once, when the _enraged flag was first set.
+    Map buildStateBeforeModel() {
+        def p = pkg('State pattern::Before')
+        def enemy = newClass(p, 'Enemy'), monstro = newClass(p, 'MonstroEnemy')
+        enemy.setAbstract(true)
+        def movement = byName['IMovementStrategy'], attack = byName['IAttackStrategy']
+        [['Hp', 'float'], ['MaxHp', 'float'], ['Height', 'float'], ['JustLanded', 'bool']].each { n, ty -> simpleAttr(enemy, n, dt(ty)) }
+        simpleAttr(enemy, '_movement', movement).setVisibility(VisibilityKindEnum.PRIVATE)
+        simpleAttr(enemy, '_attacks', attack).setVisibility(VisibilityKindEnum.PRIVATE)
+        simpleOp(enemy, 'SetBehaviour', [['movement', movement], ['attacks', attack]], null)
+        simpleOp(enemy, 'TakeDamage', [['amount', 'float']], null)
+        simpleOp(enemy, 'OnDamaged', [], null).setVisibility(VisibilityKindEnum.PROTECTED)
+        simpleOp(enemy, 'Update', [['world', byName['World']], ['dt', 'float']], null)
+        simpleAttr(monstro, '_enraged', dt('bool')).setVisibility(VisibilityKindEnum.PRIVATE)
+        simpleOp(monstro, 'MonstroEnemy', [['pos', 'Vector2'], ['floor', 'int']], null)
+        simpleOp(monstro, 'OnDamaged', [], null).setVisibility(VisibilityKindEnum.PROTECTED)
+        def g = ef.createGeneralizationInstance()
+        CoreHelper.setClientElement(g, monstro)
+        CoreHelper.setSupplierElement(g, enemy)
+        g.setOwner(monstro)
+        use(enemy, movement, false)
+        use(enemy, attack, false)
+
+        def note = ef.createCommentInstance()
+        note.setBody('Before State: MonstroEnemy had two phases and a bool _enraged flag between them. The constructor ' +
+                     'picked the strategies of the first one and OnDamaged() swapped them once, below half health. ' +
+                     'The boss could not go back to a phase, change on time or on landing, or tell the players what it ' +
+                     'is doing; every new phase would have meant another flag and another if.')
+        note.setOwner(p)
+        [shapes: [enemy, monstro, movement, attack], note: note]
+    }
+
+    // Monstro's fight as a UML state machine, owned by MonstroEnemy as its classifier behaviour.
+    // Each transition is the boss.ChangeState(...) call in the state class it starts from.
+    Map buildStateMachine() {
+        def boss = byName['MonstroEnemy']
+        def sm = ef.createStateMachineInstance()
+        sm.setName('Monstro fight')
+        boss.getOwnedBehavior().add(sm)
+        boss.setClassifierBehavior(sm)
+        def region = sm.getRegion() ? sm.getRegion()[0] : null
+        if (region == null) { region = ef.createRegionInstance(); sm.getRegion().add(region) }
+
+        def initial = ef.createPseudostateInstance()
+        initial.setKind(PseudostateKindEnum.INITIAL)
+        region.getSubvertex().add(initial)
+        def states = [:]
+        [Waking : ['stand still, eyes closed', 'MonstroWakingState'],
+         Chasing: ['walk at the player, spit tears', 'MonstroChasingState'],
+         Jumping: ['fly to where the player stood, ring of tears on touchdown; cannot be hit in the air', 'MonstroJumpingState'],
+         Landing: ['stand still and recover', 'MonstroLandingState'],
+         Enraged: ['bounce off walls, spit more and faster', 'MonstroEnragedState']].each { name, info ->
+            def s = ef.createStateInstance()
+            s.setName(name)
+            region.getSubvertex().add(s)
+            def act = ef.createOpaqueBehaviorInstance()
+            act.setName(info[0])
+            act.getBody().add(info[0])
+            s.setDoActivity(act)
+            CoreHelper.setComment(s, "Class ${info[1]}")
+            states[name] = s
+        }
+        def transitions = []
+        def go = { from, to, String guard ->
+            def t = ef.createTransitionInstance()
+            region.getTransition().add(t)
+            t.setSource(from)
+            t.setTarget(to)
+            if (guard) {
+                def c = ef.createConstraintInstance()
+                t.getOwnedRule().add(c)
+                def ex = ef.createOpaqueExpressionInstance()
+                ex.getBody().add(guard)
+                c.setSpecification(ex)
+                t.setGuard(c)
+            }
+            transitions << t
+        }
+        go(initial, states.Waking, null)
+        go(states.Waking, states.Chasing, 'after 1 s')
+        go(states.Chasing, states.Jumping, 'after 2.5-3.5 s')
+        go(states.Chasing, states.Enraged, 'HP < 50 %')
+        go(states.Jumping, states.Landing, 'landed (1 s in the air)')
+        go(states.Landing, states.Chasing, 'after 0.6 s and HP >= 50 %')
+        go(states.Landing, states.Enraged, 'after 0.6 s and HP < 50 %')
+        go(states.Enraged, states.Jumping, 'after 3.5-4.5 s')
+        [sm: sm, vertices: [initial] + states.values(), transitions: transitions]
+    }
+
+    def use(from, to, boolean create) {
+        def u = ef.createUsageInstance()
+        CoreHelper.setClientElement(u, from)
+        CoreHelper.setSupplierElement(u, to)
+        u.setOwner(from.getOwner())
+        if (create) {
+            def st = StereotypesHelper.getStereotype(project, 'Create', null)
+            if (st) StereotypesHelper.addStereotype(u, st) else u.setName('create')
+        }
+        u
+    }
+
     def newClass(p, String name) { def c = ef.createClassInstance(); c.setName(name); c.setOwner(p); c }
 
     def simpleAttr(owner, String name, type) {
@@ -301,6 +493,7 @@ class Build extends CommandLine {
             def r = ef.createParameterInstance(); r.setType(ret); r.setDirection(ParameterDirectionKindEnum.RETURN)
             op.getOwnedParameter().add(r)
         }
+        op
     }
 
     // --------------------------------------------------------------- diagrams
@@ -315,9 +508,9 @@ class Build extends CommandLine {
 
     static final List<String> MAIN_CLASSES = [
         'IsaacGame', 'Menu', 'World', 'PlayerInput', 'EventBus',
-        'Player', 'Character', 'Stats', 'ItemKind',
-        'Enemy', 'Tear', 'Pickup', 'HeartPickup', 'ItemPickup', 'TrapdoorPickup',
-        'Floor', 'Room', 'RoomKind',
+        'Player', 'Character', 'IStats', 'BaseStats', 'StatsDecorator', 'ItemKind',
+        'Enemy', 'MonstroEnemy', 'IMonstroState', 'Tear', 'Pickup', 'HeartPickup', 'ItemPickup', 'TrapdoorPickup',
+        'Floor', 'Room', 'RoomKind', 'DungeonFacade', 'HudWidget', 'ICanvas',
         'IGameSession', 'HostSession', 'ClientSession', 'GameHub', 'Snapshot', 'Renderer',
     ]
 
@@ -363,7 +556,7 @@ class Build extends CommandLine {
     }
 
     def fillAfterDiagram(view) {
-        ['IPrototype', 'Character', 'Stats', 'CharacterRegistry', 'World', 'Player', 'Program', 'PatternDemos', 'PrototypeDemo'].each { n ->
+        ['IPrototype', 'Character', 'IStats', 'BaseStats', 'CharacterRegistry', 'World', 'Player', 'Program', 'PatternDemos', 'PrototypeDemo'].each { n ->
             def shape = pem.createShapeElement(byName[n], view, true)
             if (n == 'World') suppress(shape)
         }
@@ -396,6 +589,104 @@ class Build extends CommandLine {
     def fillBeforeDiagram(view, Map before) {
         [before.world, before.player, before.stats, before.itemKind].each { pem.createShapeElement(it, view, true) }
         pem.createShapeElement(before.note, view)
+    }
+
+    // Clients (World, LootDropper) -> DungeonFacade -> the five dungeon subsystems.
+    def fillFacadeAfterDiagram(view) {
+        ['DungeonFacade', 'World', 'LootDropper', 'FloorDirector', 'IFloorBuilder', 'StandardFloorBuilder',
+         'BossRushFloorBuilder', 'IEnemyFactory', 'PickupFactory', 'FacadeDemo'].each { n ->
+            def shape = pem.createShapeElement(byName[n], view, true)
+            if (n == 'World') suppress(shape) else if (n != 'DungeonFacade') hidePrivate(byName[n], shape)
+        }
+        def note = ef.createCommentInstance()
+        note.setBody('After Facade: World and LootDropper only know DungeonFacade. CreateFloor picks the builder and runs ' +
+                     'FloorDirector, SpawnEnemies asks the floor\'s IEnemyFactory, DropClearReward picks the reward from ' +
+                     'PickupFactory. The subsystems can change without touching either client.')
+        note.setOwner(pkg('Facade pattern'))
+        pem.createShapeElement(note, view)
+    }
+
+    // Abstraction (HudWidget and its widgets) o-- Implementor (ICanvas and its devices).
+    def fillBridgeAfterDiagram(view) {
+        ['HudWidget', 'MinimapWidget', 'BossBarWidget', 'ICanvas', 'RaylibCanvas', 'SvgCanvas', 'Renderer', 'BridgeDemo'].each { n ->
+            def shape = pem.createShapeElement(byName[n], view, true)
+            if (n == 'Renderer') suppress(shape) else hidePrivate(byName[n], shape)
+        }
+        def note = ef.createCommentInstance()
+        note.setBody('After Bridge: a HudWidget knows what to draw, an ICanvas knows how to put shapes on a device. ' +
+                     'Any widget runs on any canvas (Raylib window or SVG file), so a new widget or a new device is one ' +
+                     'class, not one per combination.')
+        note.setOwner(pkg('Bridge pattern'))
+        pem.createShapeElement(note, view)
+    }
+
+    // Context (MonstroEnemy) *-- State (IMonstroState) <|.. the five concrete states, which create each other.
+    def fillStateAfterDiagram(view) {
+        def shapes = [:]
+        ['MonstroEnemy', 'IMonstroState', 'MonstroWakingState', 'MonstroChasingState', 'MonstroJumpingState',
+         'MonstroLandingState', 'MonstroEnragedState', 'BossPhase', 'Enemy', 'StateDemo'].each { n ->
+            def shape = pem.createShapeElement(byName[n], view, false)
+            shapes[byName[n]] = shape
+            if (n == 'Enemy') suppress(shape)
+            else if (n == 'StateDemo') hidePrivate(byName[n], shape)
+            else if (n == 'IMonstroState') showAttributes(shape)
+        }
+        // The «create» links between the states are the transitions; they would cross the whole picture,
+        // so they are left to the state machine diagram.
+        def isState = { it.getName() ==~ /Monstro\w+State/ }
+        (structural + dependencies).each { rel, from, to ->
+            if (shapes[from] && shapes[to] && !(isState(from) && isState(to)))
+                safe("state path ${from.getName()}->${to.getName()}") { pem.createPathElement(rel, shapes[from], shapes[to]) }
+        }
+        def note = ef.createCommentInstance()
+        note.setBody('After State: MonstroEnemy (Context) keeps one IMonstroState. On Enter() a state gives the boss ' +
+                     'the movement and attack strategies of that phase (SetBehaviour); every frame Update() decides ' +
+                     'whether to switch, by calling boss.ChangeState(new NextState()). Those switches ' +
+                     'are the transitions of the "Monstro fight" state machine diagram. A new phase is one new class.')
+        note.setOwner(pkg('State pattern'))
+        pem.createShapeElement(note, view)
+    }
+
+    def stateMachineDiagram(sm, String name) {
+        def d = ModelElementsManager.getInstance().createDiagram(DiagramTypeConstants.UML_STATECHART_DIAGRAM, sm)
+        d.setName(name)
+        def view = project.getDiagram(d)
+        view.open()
+        view
+    }
+
+    def fillStateMachineDiagram(view, Map machine) {
+        def shapes = [:]
+        machine.vertices.each { v -> shapes[v] = pem.createShapeElement(v, view) }
+        machine.transitions.each { t ->
+            safe("transition ${t.getSource().getName()}->${t.getTarget().getName()}") {
+                pem.createPathElement(t, shapes[t.getSource()], shapes[t.getTarget()])
+            }
+        }
+    }
+
+    def fillPatternBeforeDiagram(view, Map before) {
+        before.shapes.each { el ->
+            def shape = pem.createShapeElement(el, view, true)
+            if (el.getOwner() != before.note.getOwner()) hidePrivate(el, shape)
+        }
+        pem.createShapeElement(before.note, view)
+    }
+
+    def hidePrivate(el, shape) {
+        safe("hide private members of ${el.getName()}") {
+            el.getOwnedAttribute().findAll { it.getVisibility() == VisibilityKindEnum.PRIVATE }
+                .each { CompartmentManager.hideCompartmentElement(shape, CompartmentID.ATTRIBUTES, it) }
+            el.getOwnedOperation().findAll { it.getVisibility() == VisibilityKindEnum.PRIVATE }
+                .each { CompartmentManager.hideCompartmentElement(shape, CompartmentID.OPERATIONS, it) }
+        }
+    }
+
+    // Interfaces hide their attributes by default; IMonstroState's Phase/Airborne/Lift matter here.
+    def showAttributes(shape) {
+        def props = new PropertyManager()
+        props.addProperty(new BooleanProperty(PropertyID.SUPPRESS_CLASS_ATTRIBUTES, false))
+        pem.setPresentationElementProperties(shape, props)
     }
 
     def suppress(shape) {

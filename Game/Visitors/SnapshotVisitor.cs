@@ -36,6 +36,7 @@ public sealed class SnapshotVisitor(Snapshot snapshot) : IEntityVisitor
             HpPercent = (byte)Math.Clamp(enemy.Hp / enemy.MaxHp * 100, 0, 100),
             Flash = enemy.HitFlash > 0,
             Height = (byte)Math.Clamp(enemy.Height, 0, 255),
+            Phase = enemy.Phase,
         });
 
     public void Visit(Tear tear) =>

@@ -20,6 +20,12 @@ internal static class Steering
     public static Vector2 Toward(Vector2 from, Vector2 to) => Vector2.Normalize(to - from + new Vector2(0.001f));
 }
 
+/// <summary>Does not move, e.g. while the boss wakes up or recovers from a jump.</summary>
+public sealed class StandStillMovement : IMovementStrategy
+{
+    public void Move(Enemy self, Player? target, World world, float dt) => self.Vel = Vector2.Zero;
+}
+
 /// <summary>Walks at the nearest living player, taking the shortest way around rocks instead of getting stuck on them.</summary>
 public sealed class ChaseMovement : IMovementStrategy
 {

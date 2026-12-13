@@ -29,7 +29,8 @@ public sealed class BossBarWidget : HudWidget
             int barY = Y + TitleHeight;
             Canvas.FillRect(X - 2, barY - 2, Width + 4, BarHeight + 4, Frame);
             Canvas.FillRect(X, barY, Width * e.HpPercent / 100, BarHeight, Health);
-            DrawCenteredText("MONSTRO", X + Width / 2, Y, 16, Title, shadow: true);
+            string title = e.Phase == BossPhase.None ? "MONSTRO" : $"MONSTRO - {e.Phase.ToString().ToUpperInvariant()}";
+            DrawCenteredText(title, X + Width / 2, Y, 16, Title, shadow: true);
             return;
         }
     }
