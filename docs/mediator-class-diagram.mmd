@@ -1,0 +1,73 @@
+classDiagram
+    direction LR
+
+    class IScreenMediator {
+        <<interface>>
+        +StartSession(IGameSession session)
+        +LeaveGame(string? notice)
+        +RestartRun()
+        +ConsoleToggled(bool open)
+        +Quit()
+    }
+
+    class ScreenMediator {
+        +Menu Menu
+        +PlayScreen Play
+        +DevConsole Console
+        +bool QuitRequested
+        +StartSession(IGameSession session)
+        +LeaveGame(string? notice)
+        +RestartRun()
+        +ConsoleToggled(bool open)
+        +Quit()
+    }
+
+    class Menu {
+        -IScreenMediator mediator
+        +bool Visible
+        +bool AcceptsInput
+        +string? Notice
+        +Show(string? notice)
+        +Hide()
+        +Choose(int option)
+    }
+    class PlayScreen {
+        -IScreenMediator mediator
+        +IGameSession? Session
+        +Show(IGameSession session)
+        +Close()
+        +Restart()
+        +Suspend()
+        +Resume()
+    }
+    class DevConsole {
+        -IScreenMediator mediator
+        +bool IsOpen
+        +bool CanUndo
+        +UseSession(IGameSession? session)
+        +ForgetHistory()
+        +Toggle()
+        +Run(ICommand command)
+    }
+
+    class IGameSession {
+        <<interface>>
+        +bool Paused
+        +RequestRestart()
+    }
+    class IsaacGame {
+        -ScreenMediator screens
+        +StartSession(IGameSession session)
+        +Run()
+    }
+
+    IScreenMediator <|.. ScreenMediator
+    ScreenMediator *--> "1" Menu
+    ScreenMediator *--> "1" PlayScreen
+    ScreenMediator *--> "1" DevConsole
+    Menu --> "1" IScreenMediator
+    PlayScreen --> "1" IScreenMediator
+    DevConsole --> "1" IScreenMediator
+    PlayScreen o--> "0..1" IGameSession
+    DevConsole --> "0..1" IGameSession
+    IsaacGame *--> "1" ScreenMediator

@@ -9,7 +9,7 @@ var root = args[0];
 var output = args[1];
 
 var files = new List<string> { "Program.cs", "IsaacGame.cs", "Menu.cs" }.Select(f => Path.Combine(root, f)).ToList();
-foreach (var dir in new[] { "Core", "Game", "Net", "Rendering", "Demos", "DevTools" })
+foreach (var dir in new[] { "Core", "Game", "Net", "Rendering", "Screens", "Demos", "DevTools" })
     files.AddRange(Directory.GetFiles(Path.Combine(root, dir), "*.cs", SearchOption.AllDirectories));
 
 var parse = new CSharpParseOptions(LanguageVersion.Preview);
