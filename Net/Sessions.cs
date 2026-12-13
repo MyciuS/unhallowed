@@ -21,6 +21,10 @@ public interface IGameSession : IDisposable
     Snapshot? Latest { get; }
     string Status { get; }
     string? Error { get; }
+
+    /// <summary>Only a singleplayer session can be paused. The others ignore it: someone else may be playing.</summary>
+    bool Paused { get; set; }
+
     void Update(float dt, PlayerInput localInput);
     void RequestRestart();
 }
@@ -50,6 +54,8 @@ public sealed class HostSession : IGameSession
     private readonly HubInbox _inbox = new();
     private readonly Dictionary<string, RemotePlayer> _remotes = new();
     private readonly bool _dedicated;
+    private readonly bool _canPause;
+    private bool _paused;
     private readonly DateTimeOffset _startedAt = DateTimeOffset.UtcNow;
     private float _accumulator;
     private volatile Snapshot? _latest;
@@ -61,6 +67,7 @@ public sealed class HostSession : IGameSession
     public HostSession(bool networked, int port = Config.DefaultPort, bool dedicated = false)
     {
         _dedicated = dedicated;
+        _canPause = !networked;
         // Singleplayer has nobody to wait for.
         _proxy = new WorldProxy(networked ? Config.PlayersToStart : 1);
         _world = _proxy;
@@ -124,6 +131,12 @@ public sealed class HostSession : IGameSession
     public string? Error { get; }
     public int RemotePlayers => _remotes.Count;
 
+    public bool Paused
+    {
+        get => _paused;
+        set => _paused = value && _canPause;
+    }
+
     private void Handle(HubEvent e)
     {
         switch (e)
@@ -166,6 +179,13 @@ public sealed class HostSession : IGameSession
     public void Update(float dt, PlayerInput localInput)
     {
         while (_inbox.Events.TryDequeue(out var e)) Handle(e);
+
+        if (Paused)
+        {
+            // Cheats still change the World while it stands still, and the screen should show that.
+            Latest = _world.BuildSnapshot();
+            return;
+        }
 
         if (_dedicated)
             UpdateAutoRestart(dt);
@@ -323,6 +343,13 @@ public sealed class ClientSession : IGameSession
     public int LocalPlayerId => _localPlayerId;
     public Snapshot? Latest => _latest;
     public string? Error => _error;
+
+    public bool Paused
+    {
+        get => false;
+        set { } // the host runs the game
+    }
+
     public string Status => _connection.State == HubConnectionState.Connected
         ? $"Connected to {_address}"
         : $"Connecting to {_address}...";

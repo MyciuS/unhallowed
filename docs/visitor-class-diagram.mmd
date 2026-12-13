@@ -1,0 +1,75 @@
+classDiagram
+    direction LR
+
+    class IEntityVisitor {
+        <<interface>>
+        +Visit(Player player)
+        +Visit(Enemy enemy)
+        +Visit(Tear tear)
+        +Visit(Pickup pickup)
+    }
+
+    class SnapshotVisitor {
+        -Snapshot snapshot
+        +Visit(Player player)
+        +Visit(Enemy enemy)
+        +Visit(Tear tear)
+        +Visit(Pickup pickup)
+    }
+    class RoomReportVisitor {
+        +IReadOnlyList~string~ Lines
+        +Visit(Player player)
+        +Visit(Enemy enemy)
+        +Visit(Tear tear)
+        +Visit(Pickup pickup)
+    }
+    class HitboxVisitor {
+        -ICanvas canvas
+        +Visit(Player player)
+        +Visit(Enemy enemy)
+        +Visit(Tear tear)
+        +Visit(Pickup pickup)
+    }
+
+    class IEntity {
+        <<interface>>
+        +Accept(IEntityVisitor visitor)
+    }
+    class Player {
+        +Accept(IEntityVisitor visitor)
+    }
+    class Enemy {
+        <<abstract>>
+        +Accept(IEntityVisitor visitor)
+    }
+    class Tear {
+        +Accept(IEntityVisitor visitor)
+    }
+    class Pickup {
+        <<abstract>>
+        +Accept(IEntityVisitor visitor)
+    }
+
+    class World {
+        +Accept(IEntityVisitor visitor)
+        +BuildSnapshot() Snapshot
+    }
+    class DevConsole {
+        -bool showHitboxes
+    }
+
+    IEntityVisitor <|.. SnapshotVisitor
+    IEntityVisitor <|.. RoomReportVisitor
+    IEntityVisitor <|.. HitboxVisitor
+
+    IEntity <|.. Player
+    IEntity <|.. Enemy
+    IEntity <|.. Tear
+    IEntity <|.. Pickup
+    IEntity ..> IEntityVisitor : visitor.Visit(this)
+
+    World o--> "*" IEntity : sends visitors through the room
+    World ..> SnapshotVisitor : BuildSnapshot creates
+    DevConsole ..> RoomReportVisitor : Room report button
+    DevConsole ..> HitboxVisitor : Show hitboxes
+    DevConsole --> World : Accept(visitor)

@@ -4,7 +4,7 @@ using Isaac.Demos;
 namespace Isaac.DevTools;
 
 /// <summary>
-/// The patterns the course requires. Whether each one is in this build is found by
+/// The course patterns and additional implemented patterns. Whether each one is in this build is found by
 /// reflection, so the list stays right as team branches get merged.
 /// </summary>
 public static class PatternCatalog
@@ -39,7 +39,21 @@ public static class PatternCatalog
             "Game/AI/AttackStrategies.cs", ["CooldownAttack"]),
         new("n", "Proxy", "The proxy and the real object share one interface",
             "Game/WorldProxy.cs, IGameWorld.cs", ["IGameWorld", "WorldProxy"]),
-        new("o", "Memento", "Secure save and restore: other classes can't access the saved data",
+        new("o", "Iterator", "Iterate at least 3 collection classes backed by different data structures",
+            "Game/Dungeon/RoomTraversal.cs, Game/Items/InventoryCollection.cs, Game/Commands/CommandHistoryCollection.cs",
+            ["RoomTraversal", "BreadthFirstRoomIterator", "InventoryCollection", "InventoryIterator",
+                "CommandHistoryCollection", "CommandHistoryIterator"]),
+        new("p", "Chain of Responsibility", "A chain of at least 4 elements",
+            "Game/Damage/", ["DamageHandler", "HolyMantleHandler", "WaferHandler"]),
+        new("q", "Visitor", "At least 3 visitor classes",
+            "Game/Visitors/, Rendering/HitboxVisitor.cs", ["IEntityVisitor", "SnapshotVisitor", "RoomReportVisitor", "HitboxVisitor"]),
+        new("r", "Mediator", "Mediate between at least 3 different classes; explain how it differs from Observer",
+            "Screens/, Menu.cs, DevTools/DevConsole.cs", ["IScreenMediator", "ScreenMediator", "PlayScreen"]),
+        new("s", "State", "At least 4 states in the state diagram; explain how it differs from Strategy",
+            "Game/Entities/MonstroEnemy.cs, MonstroStates.cs", ["MonstroEnemy", "IMonstroState", "MonstroWakingState"]),
+        new("t", "Flyweight", "Measure speed and memory use with and without it",
+            "Rendering/TearSprite.cs, TearSpriteFactory.cs", ["TearSprite", "TearSpriteFactory"]),
+        new("u", "Memento", "Secure save and restore: other classes can't access the saved data",
             "Game/Entities/Player.cs, PlayerMemento.cs", ["IPlayerMemento", "Save()", "Restore()"]),
     ];
 

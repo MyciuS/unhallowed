@@ -9,7 +9,7 @@ namespace Isaac.Game.Commands;
 // (the World, and the Player it acts on) in fields, calls it to do the work, and saves what it
 // needs to undo the work just before.
 
-/// <summary>Gives a player an item. Undo puts back the loadout and health the player had before.</summary>
+/// <summary>Gives a player an item. Undo puts back the loadout, health and hit blocks the player had before.</summary>
 public sealed class GiveItemCommand(World world, Player player, ItemKind item) : ICommand
 {
     private readonly World _world = world;
@@ -17,6 +17,7 @@ public sealed class GiveItemCommand(World world, Player player, ItemKind item) :
     private readonly ItemKind _item = item;
     private Character? _before;
     private int _healthBefore;
+    private int _hitBlocksBefore;
 
     public string Name => $"Give {ItemCatalog.Name(_item)} to P{_player.Id + 1}";
 
@@ -25,12 +26,13 @@ public sealed class GiveItemCommand(World world, Player player, ItemKind item) :
         // A deep copy (PROTOTYPE pattern), so the item does not change the saved stats too.
         _before = _player.Character.DeepClone();
         _healthBefore = _player.Health;
+        _hitBlocksBefore = _player.HitBlocks;
         _world.GiveItem(_player, _item);
     }
 
     public void Undo()
     {
-        _player.RestoreLoadout(_before!, _healthBefore);
+        _player.RestoreLoadout(_before!, _healthBefore, _hitBlocksBefore);
     }
 }
 
@@ -90,8 +92,7 @@ public sealed class RevealMapCommand(World world) : ICommand
 
     public void Execute()
     {
-        _hidden = _world.Floor.Rooms.Values.Where(r => !r.Visited).ToList();
-        _world.RevealMap();
+        _hidden = _world.RevealMap();
     }
 
     public void Undo()

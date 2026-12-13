@@ -4,8 +4,10 @@ using Isaac.Game;
 using Isaac.Game.Commands;
 using Isaac.Game.Entities;
 using Isaac.Game.Items;
+using Isaac.Game.Visitors;
 using Isaac.Net;
 using Isaac.Rendering;
+using Isaac.Screens;
 using Raylib_cs;
 
 namespace Isaac.DevTools;
@@ -18,14 +20,17 @@ namespace Isaac.DevTools;
 /// <see cref="CommandHistory"/>, so Undo and Redo (Ctrl+Z, Ctrl+Y) can step back through them.
 /// MEMENTO pattern, the Caretaker: keeps one saved copy of the player for Save/Load player,
 /// without knowing what is inside it.
+/// MEDIATOR pattern, a Colleague: it tells the mediator when it opens, closes or wants a restart,
+/// and the mediator hands it the session to work on.
 /// </summary>
-public sealed class DevConsole
+public sealed class DevConsole(IScreenMediator mediator)
 {
     private enum Tab { Cheats, Patterns }
 
     private const int Left = 50;
     private const int Top = 92;
     private const int ButtonW = 250, ButtonH = 34, Gap = 8;
+    private const int PatternW = 280;
     private const int OutputSize = 12, OutputLine = 14;
 
     private static readonly Rectangle Panel = new(30, 30, Config.ScreenW - 60, Config.ScreenH - 60);
@@ -45,32 +50,57 @@ public sealed class DevConsole
         ("Speed Up", ItemKind.SpeedUp),
         ("Range Up", ItemKind.RangeUp),
         ("HP Up (+1 heart)", ItemKind.HeartContainer),
+        ("Holy Mantle", ItemKind.HolyMantle),
+        ("Wafer", ItemKind.Wafer),
     ];
+
+    private static readonly RaylibCanvas Canvas = new();
 
     private readonly DemoRunner _demos = new();
     private readonly CommandHistory _history = new();
+    private IGameSession? _session;
     private World? _historyWorld; // the commands in the history act on this World's players
     private IPlayerMemento? _savedPlayer; // from Save player, null until something is saved
     private Tab _tab = Tab.Cheats;
     private int _selected;
     private int _scroll;
     private string _status = "";
+    private bool _showHitboxes;
     private Font _mono;
     private bool _monoLoaded;
 
     public bool IsOpen { get; private set; }
 
+    private World? World => (_session as HostSession)?.World;
+
+    public bool CanUndo => _history.CanUndo;
+
+    /// <summary>Starts working on another session, or on none. Old commands act on the old World's players, so they are dropped.</summary>
+    public void UseSession(IGameSession? session)
+    {
+        _session = session;
+        _status = "";
+        ForgetHistory();
+        _historyWorld = World;
+        _savedPlayer = null;
+    }
+
+    public void ForgetHistory() => _history.Clear();
+
+    public void Toggle()
+    {
+        IsOpen = !IsOpen;
+        mediator.ConsoleToggled(IsOpen);
+    }
+
     /// <summary>
-    /// Handles the keys that open and close the console. Call before the game handles Esc. Movement
-    /// and shooting keep going to the game while the console is open: a host has to keep simulating
-    /// for the players connected to it.
+    /// Handles the keys that open and close the console. Call after the menu and the game handled
+    /// theirs, so the Esc that closes the console is not used twice.
     /// </summary>
     public void Update()
     {
-        if (Raylib.IsKeyPressed(KeyboardKey.F6))
-            IsOpen = !IsOpen;
-        else if (IsOpen && Raylib.IsKeyPressed(KeyboardKey.Escape))
-            IsOpen = false;
+        if (Raylib.IsKeyPressed(KeyboardKey.F6) || IsOpen && Raylib.IsKeyPressed(KeyboardKey.Escape))
+            Toggle();
 
         _demos.Poll();
         if (IsOpen && _tab == Tab.Patterns)
@@ -78,9 +108,10 @@ public sealed class DevConsole
     }
 
     /// <summary>Draws the console on top of everything and runs whatever was clicked.</summary>
-    public void Draw(IGameSession? session)
+    public void Draw()
     {
-        var world = (session as HostSession)?.World;
+        var world = World;
+        if (_showHitboxes) world?.Accept(new HitboxVisitor(Canvas));
         if (!IsOpen)
         {
             if (world != null) DrawActiveCheats(world);
@@ -94,7 +125,7 @@ public sealed class DevConsole
         if (Button(new Rectangle(Panel.X + Panel.Width - 290, 40, 130, 32), "Cheats", _tab == Tab.Cheats)) _tab = Tab.Cheats;
         if (Button(new Rectangle(Panel.X + Panel.Width - 150, 40, 130, 32), "Patterns", _tab == Tab.Patterns)) _tab = Tab.Patterns;
 
-        if (_tab == Tab.Cheats) DrawCheats(session, world);
+        if (_tab == Tab.Cheats) DrawCheats(_session, world);
         else DrawPatterns();
     }
 
@@ -114,6 +145,7 @@ public sealed class DevConsole
             return;
         }
 
+        // The WorldProxy creates a new World when a match starts or everybody left, in the same session.
         if (world != _historyWorld)
         {
             _history.Clear();
@@ -124,10 +156,10 @@ public sealed class DevConsole
 
         world.Players.TryGetValue(session.LocalPlayerId, out var me);
         DrawPlayerColumn(world, me);
-        DrawWorldColumn(session, world);
+        DrawWorldColumn(world);
         DrawToggleColumn(world);
 
-        int y = Top + 28 + 8 * (ButtonH + Gap) + 10;
+        int y = Top + 28 + (ItemCheats.Length + 3) * (ButtonH + Gap) + 10; // below the items, heal, save and load
         if (me != null)
             Raylib.DrawText(
                 $"P{me.Id + 1} {me.Character.Name}   HP {me.Health}/{me.Stats.MaxHealth}   DMG {me.Stats.Damage:0.#}" +
@@ -167,7 +199,7 @@ public sealed class DevConsole
         }
     }
 
-    private void DrawWorldColumn(IGameSession session, World world)
+    private void DrawWorldColumn(World world)
     {
         int x = Left + ButtonW + 40;
         Raylib.DrawText("ROOM AND FLOOR", x, Top, 16, Renderer.TextDim);
@@ -192,10 +224,17 @@ public sealed class DevConsole
         y += ButtonH + Gap;
         if (Button(new Rectangle(x, y, ButtonW, ButtonH), "Restart run"))
         {
-            session.RequestRestart();
-            // The restart replaces every player, so the old commands have nothing left to undo.
-            _history.Clear();
+            mediator.RestartRun();
             _status = "Run restarted";
+        }
+        y += ButtonH + Gap;
+        if (Button(new Rectangle(x, y, ButtonW, ButtonH), "Room report"))
+        {
+            var report = new RoomReportVisitor();
+            world.Accept(report);
+            foreach (string line in report.Lines)
+                GameLogger.Instance.Log(line);
+            _status = $"Room report written to {GameLogger.FileName}";
         }
     }
 
@@ -210,12 +249,17 @@ public sealed class DevConsole
         if (Button(new Rectangle(x, y, ButtonW, ButtonH), $"One-shot kills: {OnOff(world.OneShotKills)}", world.OneShotKills))
             Run(new ToggleCheatCommand(world, Cheat.OneShotKills));
         y += ButtonH + Gap;
+        // Only changes what this screen shows, so it is neither a cheat nor something to undo.
+        if (Button(new Rectangle(x, y, ButtonW, ButtonH), $"Show hitboxes: {OnOff(_showHitboxes)}", _showHitboxes))
+            _showHitboxes = !_showHitboxes;
+        y += ButtonH + Gap;
         DrawHistory(x, y);
     }
 
     // -------------------------------------------------------------- commands
 
-    private void Run(ICommand command)
+    /// <summary>Runs a cheat and remembers it for undo.</summary>
+    public void Run(ICommand command)
     {
         _history.Execute(command);
         _status = command.Name;
@@ -278,26 +322,28 @@ public sealed class DevConsole
     {
         var patterns = PatternCatalog.All;
         int y = Top;
+        int rowH = Math.Min(ButtonH + 4, ((int)(Panel.Y + Panel.Height) - 10 - Top) / patterns.Count);
+        int buttonH = rowH - 4;
         for (int i = 0; i < patterns.Count; i++)
         {
             var p = patterns[i];
-            if (Button(new Rectangle(Left, y, ButtonW, ButtonH), "", i == _selected))
+            if (Button(new Rectangle(Left, y, PatternW, buttonH), "", i == _selected))
             {
                 _selected = i;
                 _scroll = 0;
             }
-            Raylib.DrawText($"{p.Letter}  {p.Name}", Left + 10, y + 9, 16, Renderer.Text);
+            Raylib.DrawText($"{p.Letter}  {p.Name}", Left + 10, y + (buttonH - 16) / 2, 16, Renderer.Text);
             bool merged = PatternCatalog.IsInBuild(p);
             string tag = merged ? "in build" : "missing";
-            Raylib.DrawText(tag, Left + ButtonW - 10 - Raylib.MeasureText(tag, 14), y + 10, 14, merged ? Good : Bad);
-            y += ButtonH + 4;
+            Raylib.DrawText(tag, Left + PatternW - 10 - Raylib.MeasureText(tag, 14), y + (buttonH - 14) / 2, 14, merged ? Good : Bad);
+            y += rowH;
         }
         DrawPatternDetails(patterns[_selected]);
     }
 
     private void DrawPatternDetails(PatternInfo pattern)
     {
-        int x = Left + ButtonW + 30;
+        int x = Left + PatternW + 20;
         int width = (int)(Panel.X + Panel.Width) - 20 - x;
         bool merged = PatternCatalog.IsInBuild(pattern);
         string? demo = PatternCatalog.DemoFor(pattern);

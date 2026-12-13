@@ -10,6 +10,8 @@ classDiagram
         +float Range
         +float TearSize
         +int MaxHealth
+        +int HitBlocks
+        +int MaxHitDamage
     }
 
     class BaseStats {
@@ -20,6 +22,8 @@ classDiagram
         +float Range
         +float TearSize
         +int MaxHealth
+        +int HitBlocks
+        +int MaxHitDamage
     }
 
     class StatsDecorator {
@@ -32,6 +36,8 @@ classDiagram
         +float Range
         +float TearSize
         +int MaxHealth
+        +int HitBlocks
+        +int MaxHitDamage
     }
 
     class DamageUpDecorator {
@@ -55,6 +61,12 @@ classDiagram
         +float Damage
         +float TearSize
         +int MaxHealth
+    }
+    class HolyMantleDecorator {
+        +int HitBlocks
+    }
+    class WaferDecorator {
+        +int MaxHitDamage
     }
 
     class Player {
@@ -83,6 +95,8 @@ classDiagram
     StatsDecorator <|-- RangeUpDecorator
     StatsDecorator <|-- HeartContainerDecorator
     StatsDecorator <|-- GlassCannonDecorator
+    StatsDecorator <|-- HolyMantleDecorator
+    StatsDecorator <|-- WaferDecorator
 
     Player --> "1" IStats : outermost layer
     Player ..> ItemCatalog : GiveItem wraps stats

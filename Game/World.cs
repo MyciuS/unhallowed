@@ -1,8 +1,10 @@
 using System.Numerics;
 using Isaac.Core;
 using Isaac.Game.Characters;
+using Isaac.Game.Damage;
 using Isaac.Game.Dungeon;
 using Isaac.Game.Entities;
+using Isaac.Game.Visitors;
 using Isaac.Net;
 
 namespace Isaac.Game;
@@ -19,6 +21,7 @@ public sealed partial class World : IGameWorld
     private readonly ScoreKeeper _score;
     private readonly DungeonFacade _dungeon = new();
     private readonly CharacterRegistry _characters = CharacterRegistry.CreateDefault();
+    private readonly DamageHandler _damage;
     private float _messageTimer;
     private float _transitionCooldown;
 
@@ -28,6 +31,15 @@ public sealed partial class World : IGameWorld
         _ = new Announcer(this, Events);
         _ = new LootDropper(Events, _dungeon);
         _ = new ActionLogger(Events);
+
+        // CHAIN OF RESPONSIBILITY pattern, the Client: the only place that knows the links and their order.
+        _damage = new GodModeHandler(this);
+        _damage
+            .SetNext(new InvulnerabilityHandler())
+            .SetNext(new HolyMantleHandler())
+            .SetNext(new WaferHandler())
+            .SetNext(new HealthHandler());
+
         StartFloor(1);
     }
 
@@ -123,6 +135,8 @@ public sealed partial class World : IGameWorld
         Tears.Clear();
         Enemies.Clear();
         Enemies.AddRange(_dungeon.SpawnEnemies(Floor, room));
+        foreach (var p in Players.Values)
+            p.HitBlocks = p.Stats.HitBlocks;
 
         if (enteredThrough is { } dir)
         {
@@ -234,7 +248,7 @@ public sealed partial class World : IGameWorld
         foreach (var p in Players.Values)
         {
             // A jumping enemy passes over players; it only hurts them on the ground.
-            if (e.Height == 0 && Vector2.Distance(e.Pos, p.Pos) < e.Radius + Player.Radius - 4)
+            if (!e.Airborne && Vector2.Distance(e.Pos, p.Pos) < e.Radius + Player.Radius - 4)
                 HurtPlayer(p, e.IsBoss ? 2 : 1);
         }
     }
@@ -267,7 +281,7 @@ public sealed partial class World : IGameWorld
             {
                 foreach (var e in Enemies)
                 {
-                    if (e.Dead || Vector2.Distance(e.Pos, t.Pos) >= e.Radius + t.Radius)
+                    if (e.Dead || e.Airborne || Vector2.Distance(e.Pos, t.Pos) >= e.Radius + t.Radius)
                         continue;
                     e.TakeDamage(OneShotKills ? e.Hp : t.Damage);
                     if (!e.IsBoss)
@@ -355,7 +369,7 @@ public sealed partial class World : IGameWorld
 
     private void HurtPlayer(Player p, int amount)
     {
-        if (GodMode || !p.TryDamage(amount))
+        if (!p.Alive || !_damage.Handle(new Hit(p, amount)))
             return;
         Events.Publish(new PlayerHurt(p));
         if (!p.Alive)
@@ -440,6 +454,24 @@ public sealed partial class World : IGameWorld
         return next;
     }
 
+    // -------------------------------------------------------------- visitors
+
+    /// <summary>
+    /// VISITOR pattern, the Object Structure: sends <paramref name="visitor"/> to everything in the
+    /// current room. Visitors only look; they must not add or remove entities.
+    /// </summary>
+    public void Accept(IEntityVisitor visitor)
+    {
+        foreach (var p in Players.Values)
+            p.Accept(visitor);
+        foreach (var e in Enemies)
+            e.Accept(visitor);
+        foreach (var t in Tears)
+            t.Accept(visitor);
+        foreach (var pk in Room.Pickups)
+            pk.Accept(visitor);
+    }
+
     // -------------------------------------------------------------- snapshot
 
     public Snapshot BuildSnapshot()
@@ -462,63 +494,7 @@ public sealed partial class World : IGameWorld
             if (Room.Rocks[x, y])
                 s.Rocks.Add((byte)(x + y * Config.RoomTilesW));
 
-        foreach (var p in Players.Values)
-        {
-            s.Players.Add(
-                new PlayerView
-                {
-                    Id = (byte)p.Id,
-                    X = (short)p.Pos.X,
-                    Y = (short)p.Pos.Y,
-                    LookX = (sbyte)MathF.Round(p.LookDir.X),
-                    LookY = (sbyte)MathF.Round(p.LookDir.Y),
-                    Health = (byte)p.Health,
-                    MaxHealth = (byte)p.Stats.MaxHealth,
-                    Blink = p.Invuln > 0,
-                    // Rounded so the JSON doesn't carry digits the HUD never shows.
-                    Damage = MathF.Round(p.Stats.Damage, 2),
-                    Speed = MathF.Round(p.Stats.Speed),
-                    TearsPerSecond = MathF.Round(1f / p.Stats.FireDelay, 2),
-                    ItemCount = (byte)p.Items.Count,
-                    Character = p.Character.Name,
-                }
-            );
-        }
-        foreach (var e in Enemies)
-        {
-            s.Enemies.Add(
-                new EnemyView
-                {
-                    Kind = e.Kind,
-                    X = (short)e.Pos.X,
-                    Y = (short)e.Pos.Y,
-                    Radius = (byte)e.Radius,
-                    HpPercent = (byte)Math.Clamp(e.Hp / e.MaxHp * 100, 0, 100),
-                    Flash = e.HitFlash > 0,
-                    Height = (byte)Math.Clamp(e.Height, 0, 255),
-                }
-            );
-        }
-        foreach (var t in Tears)
-            s.Tears.Add(
-                new TearView
-                {
-                    X = (short)t.Pos.X,
-                    Y = (short)t.Pos.Y,
-                    Radius = (byte)t.Radius,
-                    FromEnemy = t.FromEnemy,
-                }
-            );
-        foreach (var pk in Room.Pickups)
-            s.Pickups.Add(
-                new PickupView
-                {
-                    Kind = pk.Kind,
-                    X = (short)pk.Pos.X,
-                    Y = (short)pk.Pos.Y,
-                    Item = pk.Item,
-                }
-            );
+        Accept(new SnapshotVisitor(s));
 
         // Minimap: visited rooms plus their direct neighbours (as unexplored).
         foreach (var r in Floor.Rooms.Values)
