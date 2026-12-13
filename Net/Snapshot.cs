@@ -25,6 +25,7 @@ public struct EnemyView
     public byte HpPercent;
     public bool Flash;
     public byte Height; // pixels above the ground
+    public BossPhase Phase;
 }
 
 public struct TearView

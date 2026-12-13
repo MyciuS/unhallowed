@@ -238,7 +238,7 @@ public sealed partial class World
         foreach (var p in Players.Values)
         {
             // A jumping enemy passes over players; it only hurts them on the ground.
-            if (e.Height == 0 && Vector2.Distance(e.Pos, p.Pos) < e.Radius + Player.Radius - 4)
+            if (!e.Airborne && Vector2.Distance(e.Pos, p.Pos) < e.Radius + Player.Radius - 4)
                 HurtPlayer(p, e.IsBoss ? 2 : 1);
         }
     }
@@ -271,7 +271,7 @@ public sealed partial class World
             {
                 foreach (var e in Enemies)
                 {
-                    if (e.Dead || Vector2.Distance(e.Pos, t.Pos) >= e.Radius + t.Radius)
+                    if (e.Dead || e.Airborne || Vector2.Distance(e.Pos, t.Pos) >= e.Radius + t.Radius)
                         continue;
                     e.TakeDamage(OneShotKills ? e.Hp : t.Damage);
                     if (!e.IsBoss)
