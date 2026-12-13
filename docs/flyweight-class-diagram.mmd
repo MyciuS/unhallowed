@@ -1,0 +1,38 @@
+classDiagram
+    direction LR
+
+    class Renderer {
+        <<Client>>
+        -TearSpriteFactory TearSprites$
+        +Draw(Snapshot s, int localPlayerId)$
+    }
+    class TearSpriteFactory {
+        <<Flyweight Factory>>
+        -Dictionary~key, TearSprite~ sprites
+        +int Count
+        +int Bytes
+        +Get(byte radius, bool fromEnemy) TearSprite
+    }
+    class TearSprite {
+        <<Flyweight>>
+        +byte Radius
+        +bool FromEnemy
+        +int Width
+        +int Height
+        -Color[] pixels
+        -Texture2D? texture
+        +Draw(Vector2 position)
+        +Unload()
+    }
+    class TearView {
+        <<extrinsic state>>
+        +short X
+        +short Y
+        +byte Radius
+        +bool FromEnemy
+    }
+
+    Renderer *-- TearSpriteFactory : TearSprites
+    TearSpriteFactory *-- "0..*" TearSprite : one per radius and side
+    Renderer ..> TearView : reads position
+    Renderer ..> TearSprite : Draw(position)
