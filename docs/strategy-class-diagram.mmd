@@ -23,8 +23,8 @@ classDiagram
         -IAttackStrategy[] attacks
         +SetBehaviour(IMovementStrategy movement, IAttackStrategy[] attacks)
         +TakeDamage(float amount)
-        #OnDamaged()
         +Update(World world, float dt)
+        #Act(World world, Player? target, float dt)
     }
 
     class FlyEnemy
@@ -33,8 +33,8 @@ classDiagram
     class ChargerEnemy
     class SpiderEnemy
     class MonstroEnemy {
-        -bool enraged
-        #OnDamaged()
+        +IMonstroState State
+        #Act(World world, Player? target, float dt)
     }
 
     class IMovementStrategy {
@@ -42,6 +42,7 @@ classDiagram
         +Move(Enemy self, Player? target, World world, float dt)
     }
 
+    class StandStillMovement
     class ChaseMovement {
         -PathFollower path
     }
@@ -115,6 +116,7 @@ classDiagram
     IMovementStrategy <|.. BounceMovement
     IMovementStrategy <|.. TakeCoverMovement
     IMovementStrategy <|.. JumpMovement
+    IMovementStrategy <|.. StandStillMovement
     IMovementStrategy <|.. SkitterMovement
     ChaseMovement *-- PathFollower
     TakeCoverMovement *-- PathFollower
@@ -139,8 +141,10 @@ classDiagram
     SpitterEnemy ..> AimedShotAttack : uses
     ChargerEnemy ..> ChargeMovement : uses
     SpiderEnemy ..> SkitterMovement : uses
-    MonstroEnemy ..> JumpMovement : phase 2 (SetBehaviour)
-    MonstroEnemy ..> LandingRingAttack : phase 2 (SetBehaviour)
-    MonstroEnemy ..> BounceMovement : phase 1
-    MonstroEnemy ..> SpitSprayAttack : phase 1
-    MonstroEnemy ..> AimedShotAttack : both phases
+    MonstroEnemy ..> ChaseMovement : chasing state
+    MonstroEnemy ..> JumpMovement : jumping state
+    MonstroEnemy ..> LandingRingAttack : jumping state
+    MonstroEnemy ..> BounceMovement : enraged state
+    MonstroEnemy ..> SpitSprayAttack : chasing, enraged states
+    MonstroEnemy ..> AimedShotAttack : chasing, enraged states
+    MonstroEnemy ..> StandStillMovement : waking, landing states

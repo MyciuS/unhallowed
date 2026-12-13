@@ -61,6 +61,13 @@ public abstract class Enemy : IEntity
 
     public bool IsBoss => Kind == EnemyKind.Monstro;
     public bool Dead => Hp <= 0;
+
+    /// <summary>In the air: tears pass under it and touching it does not hurt.</summary>
+    public virtual bool Airborne => Height > 0;
+
+    /// <summary>The boss's current state for the HUD and the renderer; <see cref="BossPhase.None"/> for regular enemies.</summary>
+    public virtual BossPhase Phase => BossPhase.None;
+
     public IMovementStrategy Movement => _movement;
     public IReadOnlyList<IAttackStrategy> Attacks => _attacks;
 
@@ -79,25 +86,22 @@ public abstract class Enemy : IEntity
     {
         Hp -= amount;
         HitFlash = 0.08f;
-        OnDamaged();
-    }
-
-    /// <summary>Called after every hit. Bosses use it to switch phases.</summary>
-    protected virtual void OnDamaged()
-    {
     }
 
     public void Update(World world, float dt)
     {
         HitFlash = MathF.Max(0, HitFlash - dt);
         JustLanded = false;
-        var target = world.NearestPlayer(Pos);
+        Act(world, world.NearestPlayer(Pos), dt);
+        Pos = world.MoveBody(Pos, Radius, Vel * dt, Flying);
+    }
 
+    /// <summary>Moves and attacks for this frame. The boss extends it to let its current state decide what comes next.</summary>
+    protected virtual void Act(World world, Player? target, float dt)
+    {
         _movement.Move(this, target, world, dt);
         foreach (var attack in _attacks)
             attack.Attack(this, target, world, dt);
-
-        Pos = world.MoveBody(Pos, Radius, Vel * dt, Flying);
     }
 }
 
@@ -115,31 +119,6 @@ public class ChargerEnemy(Vector2 pos, int floor)
 
 public class SpiderEnemy(Vector2 pos, int floor)
     : Enemy(EnemyKind.Spider, pos, floor, new SkitterMovement(1.5f));
-
-/// <summary>
-/// Phase 1: bounces around the room and spits sprays of tears at the player.
-/// Below half health it enrages: hops from tile to tile and fires a ring of tears on every landing instead.
-/// </summary>
-public class MonstroEnemy(Vector2 pos, int floor)
-    : Enemy(
-        EnemyKind.Monstro, pos, floor,
-        new BounceMovement(1.6f),
-        new SpitSprayAttack(count: 10, cooldown: 1.6f, spreadDegrees: 25f, minSpeed: 200f, maxSpeed: 360f),
-        new AimedShotAttack(1.1f, 360f))
-{
-    private bool _enraged;
-
-    protected override void OnDamaged()
-    {
-        if (_enraged || Hp >= MaxHp * 0.5f)
-            return;
-        _enraged = true;
-        SetBehaviour(
-            new JumpMovement(restTime: 1.0f, airTime: 0.7f, maxDistance: 260f, jumpHeight: 48f),
-            new LandingRingAttack(10, 240f),
-            new AimedShotAttack(0.8f, 380f));
-    }
-}
 
 public sealed class BossRushFlyEnemy : FlyEnemy
 {

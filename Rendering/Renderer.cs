@@ -162,12 +162,20 @@ public static class Renderer
             EnemyKind.Spider => new Color(40, 30, 30, 255),
             _ => new Color(200, 90, 90, 255),
         };
+        if (e.Phase == BossPhase.Enraged) body = new Color(160, 35, 35, 255);
         if (e.Flash) body = Color.White;
 
         // The shadow stays on the ground and shrinks while the body is lifted into the air.
         float lift = MathF.Min(e.Height / 80f, 0.6f);
         Raylib.DrawEllipse((int)pos.X, (int)(pos.Y + r * 0.9f), r * (1 - lift), r * 0.3f * (1 - lift), new Color(0, 0, 0, 60));
         pos.Y -= e.Height;
+
+        if (e.Kind == EnemyKind.Monstro)
+        {
+            DrawMonstro(e, pos, r, body);
+            return;
+        }
+
         switch (e.Kind)
         {
             case EnemyKind.Fly:
@@ -208,6 +216,38 @@ public static class Renderer
                 Raylib.DrawEllipse((int)pos.X, (int)(pos.Y + r * 0.35f), r * 0.4f, r * 0.2f, new Color(60, 10, 10, 255));
                 break;
         }
+    }
+
+    /// <summary>Monstro looks different in each state of the fight, so players can read what it will do next.</summary>
+    private static void DrawMonstro(EnemyView e, Vector2 pos, float r, Color body)
+    {
+        // Squashed flat for a moment after landing.
+        float w = e.Phase == BossPhase.Landing ? r * 1.2f : r;
+        float h = e.Phase == BossPhase.Landing ? r * 0.8f : r;
+        float cy = pos.Y + (r - h);
+        Raylib.DrawEllipse((int)pos.X, (int)cy, w, h, body);
+
+        float eyeR = r * 0.18f;
+        var leftEye = new Vector2(pos.X - w * 0.35f, cy - h * 0.2f);
+        var rightEye = new Vector2(pos.X + w * 0.35f, cy - h * 0.2f);
+        if (e.Phase == BossPhase.Waking)
+        {
+            // Still asleep: closed eyes.
+            Raylib.DrawLineEx(leftEye - new Vector2(eyeR, 0), leftEye + new Vector2(eyeR, 0), 3, Color.Black);
+            Raylib.DrawLineEx(rightEye - new Vector2(eyeR, 0), rightEye + new Vector2(eyeR, 0), 3, Color.Black);
+        }
+        else
+        {
+            Raylib.DrawCircleV(leftEye, eyeR, Color.Black);
+            Raylib.DrawCircleV(rightEye, eyeR, Color.Black);
+        }
+        if (e.Phase == BossPhase.Enraged)
+        {
+            // Angry brows.
+            Raylib.DrawLineEx(leftEye + new Vector2(-eyeR * 1.4f, -eyeR * 2), leftEye + new Vector2(eyeR * 1.2f, -eyeR), 4, Color.Black);
+            Raylib.DrawLineEx(rightEye + new Vector2(eyeR * 1.4f, -eyeR * 2), rightEye + new Vector2(-eyeR * 1.2f, -eyeR), 4, Color.Black);
+        }
+        Raylib.DrawEllipse((int)pos.X, (int)(cy + h * 0.35f), w * 0.4f, h * 0.2f, new Color(60, 10, 10, 255));
     }
 
     private static void DrawTear(TearView t)
