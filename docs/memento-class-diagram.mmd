@@ -8,6 +8,7 @@ classDiagram
     class Player {
         -Character character
         -int health
+        -int hitBlocks
         -Vector2 pos
         +Save() IPlayerMemento
         +Restore(IPlayerMemento memento)
@@ -17,6 +18,7 @@ classDiagram
         <<private nested in Player>>
         +Character Character
         +int Health
+        +int HitBlocks
         +Vector2 Pos
     }
 
