@@ -1,0 +1,81 @@
+classDiagram
+    direction LR
+
+    class Enemy {
+        <<abstract>>
+        +bool Airborne
+        +BossPhase Phase
+        +float Height
+        +bool JustLanded
+        +SetBehaviour(IMovementStrategy movement, IAttackStrategy[] attacks)
+        +Update(World world, float dt)
+        #Act(World world, Player? target, float dt)
+    }
+
+    class MonstroEnemy {
+        +float EnrageAt$
+        +IMonstroState State
+        +bool BelowEnrageHealth
+        +bool Airborne
+        +BossPhase Phase
+        +StateChanged event
+        +ChangeState(IMonstroState next)
+        #Act(World world, Player? target, float dt)
+    }
+
+    class IMonstroState {
+        <<interface>>
+        +BossPhase Phase
+        +bool Airborne
+        +Enter(MonstroEnemy boss)
+        +Update(MonstroEnemy boss, float dt)
+    }
+
+    class MonstroWakingState {
+        +float Duration$
+        -float left
+    }
+    class MonstroChasingState {
+        -float left
+    }
+    class MonstroJumpingState {
+        +float AirTime$
+        +float JumpHeight$
+        -int ringTears
+        -float ringSpeed
+    }
+    class MonstroLandingState {
+        +float Recovery$
+        -float left
+    }
+    class MonstroEnragedState {
+        -float left
+    }
+
+    class BossPhase {
+        <<enumeration>>
+        None
+        Waking
+        Chasing
+        Jumping
+        Landing
+        Enraged
+    }
+
+    Enemy <|-- MonstroEnemy
+    MonstroEnemy *-- IMonstroState : State
+    IMonstroState <|.. MonstroWakingState
+    IMonstroState <|.. MonstroChasingState
+    IMonstroState <|.. MonstroJumpingState
+    IMonstroState <|.. MonstroLandingState
+    IMonstroState <|.. MonstroEnragedState
+    IMonstroState ..> BossPhase
+
+    MonstroEnemy ..> MonstroWakingState : starts in
+    MonstroWakingState ..> MonstroChasingState : after 1 s
+    MonstroChasingState ..> MonstroJumpingState : after 2.5-3.5 s
+    MonstroChasingState ..> MonstroEnragedState : HP < 50 %
+    MonstroJumpingState ..> MonstroLandingState : landed
+    MonstroLandingState ..> MonstroChasingState : after 0.6 s, HP >= 50 %
+    MonstroLandingState ..> MonstroEnragedState : after 0.6 s, HP < 50 %
+    MonstroEnragedState ..> MonstroJumpingState : after 3.5-4.5 s
