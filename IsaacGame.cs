@@ -52,7 +52,8 @@ public sealed class IsaacGame
             }
             else
             {
-                UpdatePlaying(_session, dt, allowEscape: !consoleOpen);
+                bool captureInput = _devConsole.CapturesGameInput || (consoleOpen && !_devConsole.IsOpen);
+                UpdatePlaying(_session, dt, allowEscape: !consoleOpen, captureInput: captureInput);
             }
 
             Raylib.BeginDrawing();
@@ -68,7 +69,7 @@ public sealed class IsaacGame
         GameLogger.Instance.Log("Game closed");
     }
 
-    private void UpdatePlaying(IGameSession session, float dt, bool allowEscape)
+    private void UpdatePlaying(IGameSession session, float dt, bool allowEscape, bool captureInput)
     {
         if (allowEscape && Raylib.IsKeyPressed(KeyboardKey.Escape))
         {
@@ -76,7 +77,7 @@ public sealed class IsaacGame
             return;
         }
 
-        session.Update(dt, PlayerInput.ReadKeyboard());
+        session.Update(dt, captureInput ? default : PlayerInput.ReadKeyboard());
 
         if (session.Error != null)
         {
@@ -84,7 +85,7 @@ public sealed class IsaacGame
             return;
         }
 
-        if (session.IsHost && session.Latest?.GameOver == true && Raylib.IsKeyPressed(KeyboardKey.R))
+        if (!captureInput && session.IsHost && session.Latest?.GameOver == true && Raylib.IsKeyPressed(KeyboardKey.R))
             session.RequestRestart();
     }
 

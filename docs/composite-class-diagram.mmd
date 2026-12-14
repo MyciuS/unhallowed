@@ -1,0 +1,49 @@
+classDiagram
+    direction TB
+    class IAttackStrategy {
+        <<interface>>
+        +Attack(Enemy self, Player target, World world, float dt) void
+    }
+    class CompositeAttack {
+        +IReadOnlyList~IAttackStrategy~ Children
+        +CompositeAttack(IAttackStrategy[] children)
+        +Add(IAttackStrategy child) void
+        +Remove(IAttackStrategy child) bool
+        +GetChild(int index) IAttackStrategy
+        +Attack(Enemy self, Player target, World world, float dt) void
+    }
+    class CooldownAttack {
+        <<abstract>>
+        +Attack(Enemy self, Player target, World world, float dt) void
+        #CanFire(Enemy self, Player target, World world) bool
+        #Fire(Enemy self, Player target, World world) void
+    }
+    class AimedShotAttack
+    class SpitSprayAttack
+    class LandingRingAttack {
+        +Attack(Enemy self, Player target, World world, float dt) void
+    }
+    class Enemy {
+        <<abstract>>
+        -IAttackStrategy _attack
+        +IAttackStrategy Attack
+        +IReadOnlyList~IAttackStrategy~ Attacks
+        +Update(World world, float dt) void
+        +SetBehaviour(IMovementStrategy movement, IAttackStrategy[] attacks) void
+    }
+    class MonstroEnemy {
+        #OnDamaged() void
+    }
+
+    IAttackStrategy <|.. CompositeAttack
+    IAttackStrategy <|.. CooldownAttack
+    IAttackStrategy <|.. LandingRingAttack
+    CooldownAttack <|-- AimedShotAttack
+    CooldownAttack <|-- SpitSprayAttack
+    CompositeAttack "1" o-- "0..*" IAttackStrategy : children, including nested groups
+    Enemy --> "1" IAttackStrategy : invokes one root
+    Enemy <|-- MonstroEnemy
+    Enemy ..> CompositeAttack : creates group from existing attack arguments
+    note for CompositeAttack "Safe Composite: management only on groups; validates cycles and execution-time edits"
+    note for CooldownAttack "Template Method remains inside cooldown leaves"
+    note for Enemy "Strategy context and Composite client"

@@ -8,6 +8,10 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
 
+  <PropertyGroup Condition="'$(CompositeSafety)' == 'Transparent'">
+    <DefineConstants>$(DefineConstants);COMPOSITE_TRANSPARENT</DefineConstants>
+  </PropertyGroup>
+
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="IsaacGame.cs" />

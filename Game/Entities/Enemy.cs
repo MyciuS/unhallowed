@@ -15,7 +15,7 @@ public enum EnemyKind : byte
 
 /// <summary>
 /// STRATEGY pattern, the Context: an enemy does not know how it moves or attacks.
-/// It delegates to an <see cref="IMovementStrategy"/> and a list of <see cref="IAttackStrategy"/>,
+/// It delegates to an <see cref="IMovementStrategy"/> and an <see cref="IAttackStrategy"/> tree,
 /// which each subclass picks and which can be swapped at runtime with <see cref="SetBehaviour"/>.
 /// </summary>
 public abstract class Enemy
@@ -35,7 +35,7 @@ public abstract class Enemy
     public bool JustLanded;   // set for one frame when a jump ends
 
     private IMovementStrategy _movement;
-    private IAttackStrategy[] _attacks;
+    private IAttackStrategy _attack;
 
     /// <summary>Health scales with the floor number.</summary>
     protected Enemy(EnemyKind kind, Vector2 pos, int floor, IMovementStrategy movement, params IAttackStrategy[] attacks)
@@ -55,19 +55,24 @@ public abstract class Enemy
         MaxHp *= 1f + (floor - 1) * 0.35f;
         Hp = MaxHp;
         _movement = movement;
-        _attacks = attacks;
+        var group = new CompositeAttack(attacks);
+        _attack = group;
+        Attacks = group.Children;
     }
 
     public bool IsBoss => Kind == EnemyKind.Monstro;
     public bool Dead => Hp <= 0;
     public IMovementStrategy Movement => _movement;
-    public IReadOnlyList<IAttackStrategy> Attacks => _attacks;
+    public IAttackStrategy Attack => _attack;
+    public IReadOnlyList<IAttackStrategy> Attacks { get; private set; }
 
     /// <summary>Replaces how this enemy moves and attacks.</summary>
     public void SetBehaviour(IMovementStrategy movement, params IAttackStrategy[] attacks)
     {
+        var group = new CompositeAttack(attacks);
         _movement = movement;
-        _attacks = attacks;
+        _attack = group;
+        Attacks = group.Children;
         // A jump cut short by the swap must not leave the enemy hanging in the air.
         Height = 0;
     }
@@ -91,8 +96,7 @@ public abstract class Enemy
         var target = world.NearestPlayer(Pos);
 
         _movement.Move(this, target, world, dt);
-        foreach (var attack in _attacks)
-            attack.Attack(this, target, world, dt);
+        _attack.Attack(this, target, world, dt);
 
         Pos = world.MoveBody(Pos, Radius, Vel * dt, Flying);
     }

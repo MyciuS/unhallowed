@@ -5,11 +5,18 @@ namespace Isaac.Game.AI;
 
 /// <summary>
 /// STRATEGY pattern, the Strategy interface for attacks: decides if and how an enemy shoots.
-/// An <see cref="Enemy"/> runs all of its attack strategies every frame. Each one keeps its own cooldown.
+/// An <see cref="Enemy"/> invokes one attack tree every frame; composite nodes delegate to their children.
 /// </summary>
 public interface IAttackStrategy
 {
     void Attack(Enemy self, Player? target, World world, float dt);
+
+#if COMPOSITE_TRANSPARENT
+    // Defence variant: uniform management calls, but leaves must reject them at runtime.
+    void Add(IAttackStrategy child) => throw new NotSupportedException("A leaf attack cannot contain children.");
+    bool Remove(IAttackStrategy child) => throw new NotSupportedException("A leaf attack has no children to remove.");
+    IAttackStrategy GetChild(int index) => throw new NotSupportedException("A leaf attack has no children.");
+#endif
 }
 
 /// <summary>

@@ -1,0 +1,69 @@
+classDiagram
+    direction TB
+    class IConsoleExpression {
+        <<interface>>
+        +int OperationCount
+        +Validate(ConsoleContext context) void
+        +Interpret(ConsoleContext context) void
+    }
+    class GiveItemExpression {
+        +ItemKind Item
+        +Interpret(ConsoleContext context) void
+    }
+    class HealExpression
+    class RevealMapExpression
+    class ToggleCheatExpression
+    class HistoryExpression
+    class SequenceExpression {
+        +IReadOnlyList~IConsoleExpression~ Children
+        +Interpret(ConsoleContext context) void
+    }
+    class RepeatExpression {
+        +int Count
+        +IConsoleExpression Body
+        +Interpret(ConsoleContext context) void
+    }
+    class ConsoleParser {
+        +Parse(string text) IConsoleExpression$
+    }
+    class ConsoleInterpreter {
+        +Execute(string text, ConsoleContext context) int$
+    }
+    class ConsoleContext {
+        +CheatProxy Cheats
+        +CommandHistory History
+        +Player Player
+        +EnsureUnlocked() void
+        +Execute(ICommand command) void
+        +Undo() void
+        +Redo() void
+    }
+    class DevConsole
+    class CommandHistory
+    class CheatProxy
+    class Player
+    class ICommand {
+        <<interface>>
+        +Execute() void
+        +Undo() void
+    }
+    IConsoleExpression <|.. GiveItemExpression
+    IConsoleExpression <|.. HealExpression
+    IConsoleExpression <|.. RevealMapExpression
+    IConsoleExpression <|.. ToggleCheatExpression
+    IConsoleExpression <|.. HistoryExpression
+    IConsoleExpression <|.. SequenceExpression
+    IConsoleExpression <|.. RepeatExpression
+    SequenceExpression "1" o-- "1..*" IConsoleExpression : ordered children
+    RepeatExpression "1" o-- "1" IConsoleExpression : repeated body
+    ConsoleParser ..> IConsoleExpression : constructs tree
+    ConsoleInterpreter ..> ConsoleParser : parses full input
+    ConsoleInterpreter ..> IConsoleExpression : validates and interprets
+    DevConsole ..> ConsoleInterpreter : submits text
+    DevConsole ..> ConsoleContext : supplies current session
+    IConsoleExpression ..> ConsoleContext : evaluates against
+    ConsoleContext --> CommandHistory
+    ConsoleContext --> CheatProxy
+    ConsoleContext --> Player
+    GiveItemExpression ..> ICommand : creates fresh command
+    ConsoleContext ..> ICommand : executes via history

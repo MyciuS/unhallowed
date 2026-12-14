@@ -20,7 +20,9 @@ classDiagram
         +float Height
         +bool JustLanded
         -IMovementStrategy movement
-        -IAttackStrategy[] attacks
+        -IAttackStrategy attack
+        +IAttackStrategy Attack
+        +IReadOnlyList~IAttackStrategy~ Attacks
         +SetBehaviour(IMovementStrategy movement, IAttackStrategy[] attacks)
         +TakeDamage(float amount)
         #OnDamaged()
@@ -89,6 +91,10 @@ classDiagram
         -float cooldown
         -float timer
     }
+    class CompositeAttack {
+        +IReadOnlyList~IAttackStrategy~ Children
+        +Attack(Enemy self, Player? target, World world, float dt)
+    }
     class AimedShotAttack {
         -float tearSpeed
     }
@@ -121,12 +127,14 @@ classDiagram
     TakeCoverMovement *-- KeepDistanceMovement : when exposed
 
     IAttackStrategy <|.. CooldownAttack
+    IAttackStrategy <|.. CompositeAttack
+    CompositeAttack o--> "0..*" IAttackStrategy : children
     IAttackStrategy <|.. LandingRingAttack
     CooldownAttack <|-- AimedShotAttack
     CooldownAttack <|-- SpitSprayAttack
 
     Enemy o--> "1" IMovementStrategy : moves with
-    Enemy o--> "0..*" IAttackStrategy : attacks with
+    Enemy o--> "1" IAttackStrategy : invokes root
     World --> Enemy : updates
     AimedShotAttack ..> World : SpawnTear
     LandingRingAttack ..> World : SpawnTear

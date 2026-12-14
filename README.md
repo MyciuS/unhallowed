@@ -39,7 +39,7 @@ dotnet publish -c Release -r win-x64 --self-contained true -o publish/win-x64
 
 This command also works from Linux. Zip the `publish/win-x64` folder and send it.
 
-**Pattern demos:** `dotnet run -- --demo prototype` (or `bridge`, `facade`, `command`, `iterator`) runs a console demonstration instead of the game.
+**Pattern demos:** `dotnet run -- --demo prototype` (or `bridge`, `facade`, `command`, `template-method`, `proxy`, `iterator`, `composite`, `interpreter`) runs a console demonstration instead of the game.
 
 ## Dedicated server (headless Linux)
 
@@ -56,6 +56,12 @@ docker compose logs -f         # joins, leaves, restarts
 **Developer console:** F6 opens it, F6 or Esc closes it. The Cheats tab (items, heal, kill all enemies, boss room, next floor, reveal map, god mode, one-shot kills) only works in singleplayer or for the host of a co-op game, since the host runs the only real copy of the game. Items, heal, reveal map and the two toggles can be undone and redone with the Undo/Redo buttons or Ctrl+Z / Ctrl+Y. The Patterns tab lists the required patterns, shows which ones are in the current build, and runs their `--demo`s in-game.
 
 ## Gameplay
+
+The F6 console's **Console** tab also accepts interpreted text commands, for example
+`give damage_up; heal`, `repeat 3 (give tears_up)`, `reveal_map`, `toggle god_mode`,
+`toggle one_shot`, `undo` and `redo`. Commands share the Cheats tab's history and
+proxy lock. Text input captures local gameplay keys while the host keeps simulating.
+See `docs/interpreter.md` for the grammar, limits and presentation notes.
 
 - Floors are random and use a minimap. Each floor has normal rooms, a treasure room (yellow) and a boss room (red).
 - Every 3rd floor is a **Boss Rush**: a corridor of boss rooms (3 on floor 3, up to 5 later) with a treasure room
@@ -104,9 +110,11 @@ team members can add their own patterns.
 | **Prototype** | `Core/IPrototype.cs`, `Game/Characters/`, `Game/Items/Stats.cs` | Each playable character (Isaac, Magdalene, Cain, Judas) is a configured `Character` prototype in a `CharacterRegistry`. Every player gets a deep clone of one, which becomes their own stats and item list. `dotnet run -- --demo prototype` compares shallow and deep copies with memory addresses. |
 | **Bridge** | `Rendering/` | HUD widgets (`HudWidget` Abstraction, refined by `MinimapWidget` and `BossBarWidget`) decide what to show and hand every shape to an `ICanvas` (Implementor). `RaylibCanvas` draws into the game window and `SvgCanvas` writes an SVG image, so widgets and devices can be added independently. `dotnet run -- --demo bridge` draws the same widgets on both canvases. |
 | **Facade** | `Game/Dungeon/DungeonFacade.cs` | `DungeonFacade` is the one entry point to the dungeon subsystems (`FloorDirector`, `StandardFloorBuilder`, `BossRushFloorBuilder`, the floor's `IEnemyFactory`, `PickupFactory`). Its clients `World` and `LootDropper` only call `CreateFloor`, `SpawnEnemies` and `DropClearReward`. `dotnet run -- --demo facade` shows each call and both clients. |
-| **Strategy** | `Game/AI/`, `Game/Entities/Enemy.cs` | `Enemy` (Context) delegates to an `IMovementStrategy` (`ChaseMovement`, `BuzzMovement`, `KeepDistanceMovement`, `TakeCoverMovement`, `ChargeMovement`, `BounceMovement`, `JumpMovement`, `SkitterMovement`) and a list of `IAttackStrategy` (`AimedShotAttack`, `LandingRingAttack`, `SpitSprayAttack`). Each enemy subclass picks its strategies in its constructor, and `SetBehaviour` swaps them at runtime: Monstro does this when it drops below half health to enter its enraged phase. |
+| **Strategy** | `Game/AI/`, `Game/Entities/Enemy.cs` | `Enemy` (Context) delegates to an `IMovementStrategy` (`ChaseMovement`, `BuzzMovement`, `KeepDistanceMovement`, `TakeCoverMovement`, `ChargeMovement`, `BounceMovement`, `JumpMovement`, `SkitterMovement`) and an `IAttackStrategy` tree. Each enemy subclass picks its strategies in its constructor, and `SetBehaviour` swaps them at runtime: Monstro does this when it drops below half health to enter its enraged phase. |
+| **Composite** | `Game/AI/CompositeAttack.cs`, `Game/Entities/Enemy.cs` | `CompositeAttack` implements the same `IAttackStrategy` as individual attacks and delegates to ordered children, which may be leaves or nested composites. The default safe design exposes validated Add/Remove/GetChild operations only on groups. A transparent defence variant is enabled with `-p:CompositeSafety=Transparent`. Cooldown templates, factories and boss phases are preserved. See `docs/composite.md` and `docs/composite-defence.md` for the live change and Decorator comparison. |
 | **Decorator** | `Game/Items/Stats.cs`, `Game/Items/ItemDecorators.cs` | `IStats` (Component) is all the game reads. `BaseStats` (Concrete Component) holds a character's stats before any items (each `Character` prototype sets its own). `StatsDecorator` (Decorator) wraps another `IStats` and passes every stat through; each item has a Concrete Decorator (`DamageUpDecorator`, `TearsUpDecorator`, `SpeedUpDecorator`, `RangeUpDecorator`, `HeartContainerDecorator`, `GlassCannonDecorator`) that overrides only the stats it changes. Picking up an item makes `Character.AddItem` wrap the stats in one more layer (`ItemCatalog.Decorate`), so pickup order matters: Glass Cannon doubles all the damage collected before it. |
 | **Command** | `Game/Commands/`, `DevTools/DevConsole.cs` | Each undoable cheat of the F6 console is a command object: `ICommand` (Command) has `Execute()` and `Undo()`, and `GiveItemCommand`, `HealCommand`, `ToggleCheatCommand` and `RevealMapCommand` (Concrete Commands) save what they change just before changing it, then call their Receiver, the `World` or a `Player`. `CommandHistory` (Invoker) runs them and keeps undo and redo stacks without knowing what any command does. `DevConsole` (Client) creates the commands from its buttons and offers Undo/Redo (Ctrl+Z, Ctrl+Y). `dotnet run -- --demo command` executes, undoes and redoes a sequence of cheats. |
+| **Interpreter** | `DevTools/Interpreter/` | `ConsoleParser` converts console text into `IConsoleExpression` objects. Terminal expressions interpret individual commands; `SequenceExpression` and `RepeatExpression` evaluate child expressions against `ConsoleContext`. Operations use the existing CommandHistory and CheatProxy. Run `dotnet run -- --demo interpreter` for a headless demo. |
 
 **Iterator** is implemented over three different data structures using the same
 `IEnumerable<T>` / `IEnumerator<T>` operations (`MoveNext`, `Current`, `Reset`):
@@ -131,7 +139,6 @@ Plain code that other patterns could replace:
 | Code | Pattern that would fit |
 |---|---|
 | `IsaacGame` switches between the menu and the game with `if (_session == null)` | State |
-| `Enemy` runs a plain list of attack strategies | Composite (one `IAttackStrategy` made of several) |
 | `World.SpawnTear` allocates a new `Tear` for every shot | Object Pool |
 | `HostSession` / `ClientSession` behind `IGameSession` | Proxy |
 

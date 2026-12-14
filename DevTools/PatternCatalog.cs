@@ -43,6 +43,10 @@ public static class PatternCatalog
             "Game/Dungeon/RoomTraversal.cs, Game/Items/InventoryCollection.cs, Game/Commands/CommandHistoryCollection.cs",
             ["RoomTraversal", "BreadthFirstRoomIterator", "InventoryCollection", "InventoryIterator",
                 "CommandHistoryCollection", "CommandHistoryIterator"]),
+        new("p", "Composite", "Switch safe/transparent implementation at defence; explain the difference from Decorator",
+            "Game/AI/CompositeAttack.cs, Game/Entities/Enemy.cs", ["IAttackStrategy", "CompositeAttack"]),
+        new("q", "Interpreter", "Interpret console commands using terminal and nonterminal expressions",
+            "DevTools/Interpreter/", ["IConsoleExpression", "ConsoleParser", "RepeatExpression", "SequenceExpression"]),
     ];
 
     private static readonly HashSet<string> Names = CollectNames();

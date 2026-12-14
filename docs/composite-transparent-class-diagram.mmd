@@ -1,0 +1,37 @@
+classDiagram
+    direction TB
+    class IAttackStrategy {
+        <<interface>>
+        +Attack(Enemy self, Player target, World world, float dt) void
+        +Add(IAttackStrategy child) void
+        +Remove(IAttackStrategy child) bool
+        +GetChild(int index) IAttackStrategy
+    }
+    class CompositeAttack {
+        +IReadOnlyList~IAttackStrategy~ Children
+        +Add(IAttackStrategy child) void
+        +Remove(IAttackStrategy child) bool
+        +GetChild(int index) IAttackStrategy
+        +Attack(Enemy self, Player target, World world, float dt) void
+    }
+    class CooldownAttack {
+        <<abstract>>
+        +Attack(Enemy self, Player target, World world, float dt) void
+        #CanFire(Enemy self, Player target, World world) bool
+        #Fire(Enemy self, Player target, World world) void
+    }
+    class AimedShotAttack
+    class SpitSprayAttack
+    class LandingRingAttack
+    class Enemy {
+        -IAttackStrategy _attack
+    }
+    IAttackStrategy <|.. CompositeAttack
+    IAttackStrategy <|.. CooldownAttack
+    IAttackStrategy <|.. LandingRingAttack
+    CooldownAttack <|-- AimedShotAttack
+    CooldownAttack <|-- SpitSprayAttack
+    CompositeAttack "1" o-- "0..*" IAttackStrategy : children
+    Enemy --> "1" IAttackStrategy : common component interface
+    note for IAttackStrategy "Transparent variant: default management methods throw NotSupportedException on leaves"
+    note for CompositeAttack "Groups override management operations; cycle guards still apply"
